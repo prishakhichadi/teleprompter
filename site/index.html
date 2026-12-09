@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Throughline: never lose your place mid-talk</title>
+<meta name="description" content="A free, private desktop co-pilot for presenters. Follows your script as you speak, even when you paraphrase, and shows what you skipped.">
+<meta property="og:title" content="Throughline">
+<meta property="og:description" content="Never lose your place or forget a key point again. Free, open source, runs on your computer.">
+<meta property="og:image" content="images/overlay-rehearsal.png">
+<style>
+  :root { --bg:#F5F3EE; --surface:#FFFFFF; --text:#1C1F1E; --muted:#56605D; --accent:#0F766E; --border:#E3DFD6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121514; --surface:#1B1F1E; --text:#ECEFED; --muted:#A3ADA9; --accent:#5EC4B6; --border:#2C3331; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font: 17px/1.6 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 56px 24px 80px; }
+  h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height:1.1; margin:0 0 16px; }
+  h2 { font-size: 1.5rem; margin: 56px 0 16px; }
+  p.lead { font-size: 1.25rem; color: var(--muted); max-width: 40em; }
+  .cta { display:flex; gap:12px; flex-wrap:wrap; margin: 28px 0 40px; }
+  .button { display:inline-block; padding: 12px 22px; border-radius: 10px; text-decoration:none;
+            font-weight:600; border: 2px solid var(--accent); color: var(--accent); }
+  .button.primary { background: var(--accent); color: var(--bg); }
+  .button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  img { max-width:100%; border-radius: 14px; border: 1px solid var(--border); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border:1px solid var(--border); border-radius: 14px; padding: 20px 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+  .card p { margin: 0; color: var(--muted); }
+  ol li { margin-bottom: 8px; }
+  table { border-collapse: collapse; width:100%; background:var(--surface); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding: 10px 14px; border-bottom:1px solid var(--border); }
+  footer { color: var(--muted); font-size: .9rem; margin-top: 64px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Never lose your place or forget a key point again.</h1>
+  <p class="lead">Throughline listens while you present and follows your script, even when you
+  paraphrase. It quietly shows what you're on, what's next, and anything you skipped. Free, open
+  source, and your voice never leaves your computer.</p>
+  <div class="cta">
+    <a class="button primary" href="https://github.com/prishakhichadi/teleprompter/releases/latest">Download for Mac, Windows or Linux</a>
+    <a class="button" href="https://github.com/prishakhichadi/teleprompter">View on GitHub</a>
+  </div>
+  <img src="images/overlay-rehearsal.png" alt="The Throughline overlay showing the current point in large text, the next point below, two points to revisit, and a recovery summary." width="620" height="400">
+
+  <h2>Built for the moment your mind goes blank</h2>
+  <div class="grid">
+    <div class="card"><h3>Follows meaning, not words</h3><p>Say it your way. Throughline matches paraphrase to your notes and ignores ad-libs.</p></div>
+    <div class="card"><h3>Calm, glanceable overlay</h3><p>Big current point, quiet next point, and a soft amber count of skipped points. Never a red flash.</p></div>
+    <div class="card"><h3>Ghost presenter</h3><p>Skip a key section and a short recovery card reminds you what to bring back.</p></div>
+    <div class="card"><h3>Rehearsal reports</h3><p>Coverage per slide, pace over time, filler words and pauses, and your progress across rehearsals.</p></div>
+    <div class="card"><h3>Works with your slides</h3><p>Open PowerPoint, PDF, Word or a text script. Stays in step with PowerPoint and Keynote slideshows.</p></div>
+    <div class="card"><h3>Private by design</h3><p>Speech is transcribed on your computer. Cloud summaries are optional and clearly labelled.</p></div>
+  </div>
+
+  <h2>Start in three steps</h2>
+  <ol>
+    <li><strong>Download</strong> and open Throughline.</li>
+    <li><strong>Set up in about two minutes:</strong> allow the microphone, download the speech models once, read four lines to tune it to your voice.</li>
+    <li><strong>Open your deck</strong>, tick the points you must not skip, and press Start.</li>
+  </ol>
+  <img src="images/review.png" alt="The deck review screen listing each slide's points with must-say checkboxes and importance." width="880" height="680" loading="lazy">
+
+  <h2>What stays on your computer</h2>
+  <table>
+    <tr><th>Your audio</th><td>Transcribed locally, never saved or uploaded</td></tr>
+    <tr><th>Your script and reports</th><td>Stored locally; history can be turned off</td></tr>
+    <tr><th>Cloud summaries</th><td>Off by default. If you turn them on, only the skipped points' text is sent, and the app says so</td></tr>
+  </table>
+
+  <footer>
+    Throughline is MIT-licensed open source. <a href="https://github.com/prishakhichadi/teleprompter/blob/main/PRIVACY.md">Privacy</a> ·
+    <a href="https://github.com/prishakhichadi/teleprompter/issues/new/choose">Feedback</a>
+  </footer>
+</main>
+</body>
+</html>
