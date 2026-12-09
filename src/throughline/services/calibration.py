@@ -3,7 +3,7 @@
 People with strong accents, quiet voices or laptop microphones get noisier
 transcripts, so their speech scores lower against the script even when they
 say exactly the right thing. Reading a known passage for ~20 s measures that
-and shifts the match threshold (within ±0.15) so tracking feels the same.
+and shifts the match threshold (between -0.15 and +0.08) so tracking feels the same.
 """
 
 from __future__ import annotations
