@@ -88,7 +88,7 @@ for i in range(slide_controller.total_slides):
         })
 
     slide_sentences[i] = combined
--
+
 
 tracker = SlideSentenceTracker(slide_sentences, threshold=0.45)
 
