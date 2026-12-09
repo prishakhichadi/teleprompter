@@ -1,0 +1,193 @@
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QRect, Qt
+
+from throughline.paths import AppPaths
+from throughline.settings.model import Settings, SummaryProvider
+from throughline.settings.store import SettingsStore
+from throughline.ui.components import FitLabel, LevelMeter
+from throughline.ui.overlay import OverlayOptions, OverlayWindow
+from throughline.ui.overlay_model import Indicator, MissedItem, OverlayState
+
+pytestmark = pytest.mark.gui
+
+
+def _state(**changes) -> OverlayState:
+    base = OverlayState(
+        indicator=Indicator.LISTENING,
+        slide_number=2,
+        slide_count=5,
+        current="Trees cool the streets around them.",
+        upcoming="They cost three hundred dollars.",
+        missed=(MissedItem("s0.n1", 1, "Cities are hotter"),),
+    )
+    from dataclasses import replace
+
+    return replace(base, **changes)
+
+
+def test_overlay_renders_state(qtbot) -> None:
+    overlay = OverlayWindow(OverlayOptions(rehearsal=True))
+    qtbot.addWidget(overlay)
+    overlay.set_state(_state(), 0.0)
+    assert overlay._current.text() == "Trees cool the streets around them."
+    assert overlay._next.text().startswith("Next:")
+    assert overlay._missed_pill.text() == "1 to revisit"
+    assert "Cities are hotter" in overlay._details.text()
+
+
+def test_overlay_compact_and_live_hide_details(qtbot) -> None:
+    overlay = OverlayWindow(OverlayOptions(rehearsal=False, compact=True))
+    qtbot.addWidget(overlay)
+    overlay.show()
+    overlay.set_state(_state(), 0.0)
+    assert not overlay._next.isVisible()
+    assert not overlay._details.isVisible()
+    assert overlay._missed_pill.isVisible()
+
+
+def test_overlay_ghost_card_shows_and_clears(qtbot) -> None:
+    overlay = OverlayWindow(OverlayOptions(reduced_motion=True))
+    qtbot.addWidget(overlay)
+    overlay.show()
+    overlay.set_state(
+        _state(ghost_lines=("Mention the cost",), ghost_provider="Local", ghost_until=20.0), 0.0
+    )
+    assert overlay._ghost.isVisible()
+    assert "Mention the cost" in overlay._ghost.text()
+    overlay.set_state(_state(), 1.0)
+    assert not overlay._ghost.isVisible()
+
+
+def test_overlay_options_and_navigation(qtbot) -> None:
+    overlay = OverlayWindow(OverlayOptions())
+    qtbot.addWidget(overlay)
+    overlay.set_options(
+        OverlayOptions(opacity=0.5, click_through=True, privacy_label="Cloud summary on")
+    )
+    assert overlay.windowOpacity() == pytest.approx(0.5, abs=0.01)
+    assert overlay.windowFlags() & Qt.WindowType.WindowTransparentForInput
+    assert overlay._privacy.text() == "Cloud summary on"
+    with qtbot.waitSignal(overlay.navigate) as blocker:
+        qtbot.keyClick(overlay, Qt.Key.Key_Right)
+    assert blocker.args == [1]
+
+
+def test_overlay_place_falls_back_to_visible_area(qtbot) -> None:
+    overlay = OverlayWindow(OverlayOptions())
+    qtbot.addWidget(overlay)
+    overlay.place(QRect(-99999, -99999, 500, 150), "missing-screen")
+    screen = overlay.screen().availableGeometry()
+    assert screen.contains(overlay.geometry().topLeft())
+
+
+def test_fit_label_shrinks_long_text(qtbot) -> None:
+    widget = FitLabel(max_px=40, min_px=12)
+    qtbot.addWidget(widget)
+    widget.resize(200, 60)
+    widget.setText("short")
+    big = widget.font().pixelSize()
+    widget.setText("a much longer sentence that will never fit at forty pixels " * 2)
+    assert widget.font().pixelSize() < big
+    assert widget.font().pixelSize() >= 12
+
+
+def test_level_meter_attack_and_release(qtbot) -> None:
+    meter = LevelMeter()
+    qtbot.addWidget(meter)
+    meter.set_rms(0.3)
+    assert meter.level > 0.5
+    meter._tick()
+    loud = meter._display
+    assert loud > 0.3
+    meter.set_rms(0.0)
+    assert meter.level == 0.0
+    meter._tick()
+    assert 0 < meter._display < loud  # slow release, not an instant drop
+
+
+@pytest.fixture
+def app_env(tmp_path: Path):
+    paths = AppPaths(tmp_path / "data", tmp_path / "cache", tmp_path / "logs")
+    store = SettingsStore(paths.settings_file)
+    return paths, store, Settings(onboarding_complete=True)
+
+
+def test_main_window_opens_sample_and_marks_must_say(qtbot, app_env) -> None:
+    from throughline.ui.main_window import MainWindow, sample_deck_path
+
+    paths, store, settings = app_env
+    window = MainWindow(settings, store, paths, reduced_motion=True)
+    qtbot.addWidget(window)
+    window.open_deck(sample_deck_path())
+    assert window._pages.currentWidget() is window._review
+    slide = window._points.topLevelItem(1)
+    point_item = slide.child(0)
+    point_item.setCheckState(0, Qt.CheckState.Checked)
+    point_id = point_item.data(0, Qt.ItemDataRole.UserRole)
+    assert window._deck.point(point_id).must_say
+    assert point_item.text(1) == "Must say"
+
+
+def test_main_window_rejects_unsupported_file(qtbot, app_env, monkeypatch, tmp_path) -> None:
+    from PySide6.QtWidgets import QMessageBox
+
+    from throughline.ui.main_window import MainWindow
+
+    paths, store, settings = app_env
+    window = MainWindow(settings, store, paths, reduced_motion=True)
+    qtbot.addWidget(window)
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: shown.append(args[2]))
+    bad = tmp_path / "talk.key"
+    bad.write_bytes(b"x")
+    window.open_deck(bad)
+    assert shown
+    assert "Keynote" in shown[0]
+    assert window._pages.currentWidget() is window._home
+
+
+def test_privacy_badge_reflects_cloud_setting(qtbot, app_env) -> None:
+    from throughline.ui.main_window import MainWindow
+
+    paths, store, settings = app_env
+    cloud = settings.model_copy(
+        update={
+            "privacy": settings.privacy.model_copy(
+                update={"summary_provider": SummaryProvider.OPENAI}
+            )
+        }
+    )
+    window = MainWindow(cloud, store, paths, reduced_motion=True)
+    qtbot.addWidget(window)
+    assert "Cloud summary on" in window._privacy_badge.text()
+
+
+def test_settings_dialog_round_trip(qtbot) -> None:
+    from throughline.ui.settings_dialog import SettingsDialog
+
+    dialog = SettingsDialog(Settings())
+    qtbot.addWidget(dialog)
+    dialog._opacity.setValue(60)
+    dialog._compact.setChecked(True)
+    dialog._hotkey_fields["next_slide"].setText("<ctrl>+<alt>+n")
+    dialog._save()
+    result = dialog.result_settings()
+    assert result.overlay.opacity == pytest.approx(0.6)
+    assert result.overlay.compact
+    assert result.hotkeys.next_slide == "<ctrl>+<alt>+n"
+
+
+def test_settings_dialog_blocks_english_model_for_other_language(qtbot, monkeypatch) -> None:
+    from PySide6.QtWidgets import QMessageBox
+
+    from throughline.ui.settings_dialog import SettingsDialog
+
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    dialog = SettingsDialog(Settings())
+    qtbot.addWidget(dialog)
+    dialog._language.setCurrentIndex(dialog._language.findData("es"))
+    dialog._save()
+    assert dialog.result() == 0
+    assert dialog.result_settings().speech.language == "en"
