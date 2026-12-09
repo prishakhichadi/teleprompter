@@ -136,8 +136,8 @@ def _on_position(state: OverlayState, event: PositionChanged, deck: Deck) -> Ove
         TrackingStatus.LOW_CONFIDENCE: Indicator.UNSURE,
         TrackingStatus.OFF_SCRIPT: Indicator.OFF_SCRIPT,
     }[event.status]
-    if state.indicator in {Indicator.PAUSED, Indicator.PREPARING, Indicator.ERROR}:
-        indicator = state.indicator
+    if state.indicator in {Indicator.PAUSED, Indicator.PREPARING}:
+        indicator = state.indicator  # an error clears once tracking moves on
     current = deck.point(event.point_id).text if event.point_id else state.current
     upcoming = deck.point(event.next_point_id).text if event.next_point_id else ""
     return replace(

@@ -70,3 +70,14 @@ def test_slide_transcript_and_error(deck) -> None:
     state = reduce(state, ErrorRaised(2.0, "Mic lost.", "Reconnect it."), deck)
     assert state.indicator is Indicator.ERROR
     assert "Reconnect" in state.message
+
+
+def test_error_indicator_clears_when_tracking_continues(deck) -> None:
+    state = reduce(initial_state(deck), EngineStateChanged(0.0, EngineState.LISTENING), deck)
+    state = reduce(state, ErrorRaised(1.0, "Hiccup.", "Tracking continues."), deck)
+    assert state.indicator is Indicator.ERROR
+    point = deck.points[0]
+    state = reduce(
+        state, PositionChanged(2.0, point.id, 0, TrackingStatus.ON_SCRIPT, 0.8, None), deck
+    )
+    assert state.indicator is Indicator.LISTENING

@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from PySide6.QtGui import QKeyEvent, QMouseEvent, QPaintEvent
 
 SNAP_DISTANCE_PX: Final = 24
+RESIZE_SETTLE_MS: Final = 400
 MAX_EXPANDED_MISSED: Final = 4
 
 _INDICATOR_COLORS: Final = {
@@ -82,6 +83,10 @@ class OverlayWindow(QWidget):
         self._ghost_timer = QTimer(self)
         self._ghost_timer.setSingleShot(True)
         self._ghost_timer.timeout.connect(self._hide_ghost)
+        self._resize_commit = QTimer(self)
+        self._resize_commit.setSingleShot(True)
+        self._resize_commit.setInterval(RESIZE_SETTLE_MS)
+        self._resize_commit.timeout.connect(self._commit_geometry)
 
     # ------------------------------------------------------------------ layout
 
@@ -91,6 +96,7 @@ class OverlayWindow(QWidget):
     def _styled(self, text: str, size: int, color: str, *, weight: int = 400) -> QLabel:
         widget = QLabel(text)
         widget.setWordWrap(True)
+        widget.setTextFormat(Qt.TextFormat.PlainText)  # script text is never markup
         widget.setStyleSheet(
             f"color: {color}; font-size: {self._font_px(size)}px; font-weight: {weight};"
             "background: transparent;"
@@ -123,6 +129,7 @@ class OverlayWindow(QWidget):
         self._current = FitLabel(
             self._font_px(TYPE.overlay_current), self._font_px(TYPE.overlay_next)
         )
+        self._current.setTextFormat(Qt.TextFormat.PlainText)
         self._current.setText("Start speaking. Throughline will follow along.")
         self._current.setStyleSheet(
             f"color: {DARK.overlay_text}; font-weight: 600; background: transparent;"
@@ -134,6 +141,7 @@ class OverlayWindow(QWidget):
         root.addWidget(self._next)
 
         self._ghost = self._styled("", TYPE.overlay_next, DARK.overlay_text)
+        self._ghost.setTextFormat(Qt.TextFormat.RichText)  # lines are escaped in _render
         self._ghost.setStyleSheet(
             self._ghost.styleSheet()
             + f"background: {DARK.attention_soft}; border-left: 3px solid {DARK.attention};"
@@ -307,7 +315,7 @@ class OverlayWindow(QWidget):
     def resizeEvent(self, event: object) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)  # type: ignore[arg-type]
         if self.isVisible() and self._grip.underMouse():
-            self._commit_geometry()
+            self._resize_commit.start()  # save once the resize settles, not per pixel
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
         key = event.key()
