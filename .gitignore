@@ -21,3 +21,6 @@ eval/audio/
 # Build output
 build/
 dist/
+.coverage
+.coverage.*
+htmlcov/
