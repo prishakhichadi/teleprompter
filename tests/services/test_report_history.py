@@ -30,6 +30,8 @@ def test_markdown_and_html_reports(report) -> None:
     assert markdown.startswith("# T&T")
     assert "| 1. Intro |" in markdown
     assert "Nothing left your device" in markdown
+    assert "Nothing left your device" not in to_markdown(report, cloud=True)
+    assert "summary provider" in to_html(report, cloud=True)
     html = to_html(report)
     assert "T&amp;T" in html
     assert "&lt;a lot&gt;" in html or "<a lot>" not in html
