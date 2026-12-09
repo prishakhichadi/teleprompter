@@ -39,11 +39,41 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     parser.add_argument("--verbose", action="store_true", help="log debug output to the terminal")
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="check that the speech, VAD and embedding runtimes load, then exit",
+    )
     return parser.parse_args(argv)
+
+
+def self_test() -> int:
+    """Load every native runtime the app needs (used to smoke-test installers)."""
+    import numpy as np
+
+    from throughline.audio.vad import SileroVad
+
+    checks: list[str] = []
+    probability = SileroVad().probability(np.zeros(512, dtype=np.float32))
+    checks.append(f"vad ok ({probability:.2f})")
+    import ctranslate2
+    import faster_whisper
+    import model2vec
+
+    checks.append(f"ctranslate2 {ctranslate2.__version__}")
+    checks.append(f"faster-whisper {faster_whisper.__version__}")
+    checks.append(f"model2vec {model2vec.__version__}")
+    from throughline.ui.main_window import sample_deck_path
+
+    checks.append(f"sample deck {'ok' if sample_deck_path().is_file() else 'MISSING'}")
+    sys.stdout.write("\n".join(checks) + "\n")
+    return 0 if sample_deck_path().is_file() else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.self_test:
+        return self_test()
     paths = AppPaths.default()
     configure_logging(paths, verbose=args.verbose)
     logging.getLogger(__name__).info("%s %s starting", APP_NAME, __version__)

@@ -52,6 +52,9 @@ dev = [
     "pytest-qt>=4.4",
     "ruff>=0.6",
 ]
+package = [
+    "pyinstaller>=6.10",
+]
 
 [build-system]
 requires = ["hatchling>=1.26"]
@@ -96,7 +99,7 @@ packages = ["throughline"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["pptx.*", "sounddevice", "faster_whisper.*", "pynput.*", "docx.*", "keyring.*", "model2vec.*", "pypdf.*", "onnxruntime.*", "huggingface_hub.*", "comtypes.*"]
+module = ["pptx.*", "sounddevice", "faster_whisper.*", "pynput.*", "docx.*", "keyring.*", "model2vec.*", "pypdf.*", "onnxruntime.*", "huggingface_hub.*", "comtypes.*", "ctranslate2.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
