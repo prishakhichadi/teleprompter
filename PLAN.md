@@ -72,33 +72,35 @@ ui (PySide6)  ──subscribes──▶  EventBus  ◀──emits──  Session
 - [x] STT and embedding candidate benchmarks
 
 ### Phase 1 — foundation
-- [ ] pyproject (uv, hatchling, src layout), ruff, mypy strict, pytest, pre-commit, CI matrix
-- [ ] domain: model, segmentation, importance, events
-- [ ] domain: windowed position tracker
-- [ ] matching: embedder protocol, model2vec/fastembed adapters, disk cache
-- [ ] eval harness (text mode + audio mode) and baseline scores
-- [ ] audio capture, Silero VAD endpointer, faster-whisper recognizer
-- [ ] session engine + event bus; composition root; logging; error hierarchy
-- [ ] delete legacy modules
-- [ ] ADRs 0001–0004
+- [x] pyproject (uv, hatchling, src layout), ruff, mypy strict, pytest, pre-commit, CI matrix
+- [x] domain: model, segmentation, importance, events
+- [x] domain: windowed position tracker
+- [x] matching: embedder protocol, model2vec adapter, disk cache (fastembed benchmarked, not shipped)
+- [x] eval harness (text mode + audio mode) and baseline scores
+- [x] audio capture, Silero VAD endpointer, faster-whisper recognizer
+- [x] session engine + event bus; composition root; logging; error hierarchy
+- [x] delete legacy modules
+- [x] ADRs 0001–0004
 
 ### Phase 2 — core features
-- [ ] deck loaders: pptx (text + notes), txt/md, docx, pdf
-- [ ] slide sync probes + key follower + hotkeys
-- [ ] ghost recovery summary (extractive; optional providers)
-- [ ] analytics + report (Markdown, PDF) + session history
-- [ ] rehearsal vs live mode
+- [x] deck loaders: pptx (text + notes), txt/md, docx, pdf
+- [x] slide sync probes + key follower + hotkeys
+- [x] ghost recovery summary (extractive; optional providers)
+- [x] analytics + report (Markdown, PDF) + session history
+- [x] rehearsal vs live mode
+- [x] onboarding calibration service
 
 ### Phase 3 — UI
-- [ ] design tokens + components
-- [ ] overlay (compact/expanded, drag/resize/snap/opacity/click-through, persisted)
-- [ ] main window: home, deck import, script editor, settings, report view
-- [ ] onboarding flow
-- [ ] every state designed; accessibility pass
+- [x] design tokens + components (contrast tested)
+- [x] overlay (compact/expanded, drag/resize/snap/opacity/click-through, persisted)
+- [x] main window: home, deck import, script editor, settings, report view
+- [x] onboarding flow
+- [x] states designed (empty deck, preparing, failed, quiet mic, paused, error, no history);
+      accessible names and keyboard use. Screen-reader testing not done (see HANDOFF)
 
 ### Phase 4 — ship
-- [ ] PyInstaller specs + release workflow + update check
-- [ ] README, ARCHITECTURE, CONTRIBUTING, CHANGELOG, PRIVACY, LICENSE
-- [ ] /site landing page
-- [ ] docs/launch drafts
-- [ ] HANDOFF.md
+- [x] PyInstaller spec + release workflow (draft releases) + update check + self-test
+- [x] README, ARCHITECTURE, CONTRIBUTING, CHANGELOG, PRIVACY, LICENSE
+- [x] /site landing page
+- [x] docs/launch drafts
+- [x] HANDOFF.md

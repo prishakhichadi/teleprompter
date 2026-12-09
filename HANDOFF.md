@@ -1,0 +1,147 @@
+# Handoff: the Throughline overhaul
+
+Branch: **`overhaul`** (created from `main`, pushed regularly; `main` untouched).
+Review the branch, then merge it yourself when you're happy.
+
+## In one paragraph
+
+The Tkinter prototype is now **Throughline**, an installable PySide6 desktop
+app with a typed, tested core. Speech is transcribed locally with
+faster-whisper and Silero VAD, then matched to the script with model2vec
+embeddings and a windowed tracker. The window opens in about 1 s (was 9–12 s).
+The worst measured delay from the end of a phrase to the overlay update is
+1.09 s (was 4.4 s). Alert precision on the labelled set is about 94 % (was
+about 8 %). The work includes onboarding, an overlay, slide sync, ghost
+summaries, reports with history, packaging, CI and docs. It has 175 tests;
+core-logic coverage is 91 %.
+
+## Phases
+
+| Phase | Status | Highlights |
+|---|---|---|
+| 0 Audit and plan | Done | [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md), [PLAN.md](PLAN.md), baseline measurements, STT and embedding benchmarks |
+| 1 Foundation | Done | src layout, uv, ruff, mypy `--strict`, pytest, pre-commit, CI on 3 OSes; domain / services / adapters / UI layering; typed events; engine on worker threads; eval harness with a regression gate |
+| 2 Core features | Done | Import .pptx (with notes), .pdf, .docx, .md, .txt; must-say marking; PowerPoint/Keynote sync, key following, hotkeys; ghost presenter (local + Ollama/OpenAI/Anthropic, keys in keychain); reports (coverage, must-say, WPM, fillers, pauses, timeline), Markdown/PDF export, history; rehearsal vs live |
+| 3 UI | Done | Design tokens with contrast tests; calm overlay (drag, resize, snap, opacity, click-through, compact, persisted, reduced motion); home, review, preparing, live and report screens; settings with privacy indicator; onboarding (mic meter, model download, calibration, sample deck) |
+| 4 Ship | Prepared, not published | PyInstaller spec (built and self-tested on macOS arm64), draft-release workflow, update check, crash and usage consent; README, ARCHITECTURE, CONTRIBUTING, CHANGELOG, PRIVACY, MIT LICENSE, landing page, launch drafts |
+
+## Screenshots
+
+All taken from the real app (offscreen renderer on macOS).
+
+| | |
+|---|---|
+| ![Overlay, rehearsal mode with ghost summary](docs/images/overlay-rehearsal.png) | ![Overlay, live mode](docs/images/overlay-live.png) |
+| ![Home](docs/images/home.png) | ![Deck review with must-say](docs/images/review.png) |
+| ![Onboarding](docs/images/onboarding.png) | ![Calibration](docs/images/calibration.png) |
+| ![Settings](docs/images/settings.png) | |
+
+## Evaluation and benchmarks
+
+All on an Apple M1 (8 GB), CPU only. Details and alternatives are in the ADRs.
+
+**Before → after**
+
+| Metric | Prototype | Throughline |
+|---|---|---|
+| Time to first window | 8.8–11.7 s | 0.95–1.07 s |
+| Phrase end → overlay (mean / worst) | 2.3 s / 4.4 s | 0.86 s p50 / 1.09 s max |
+| Alerts on the recorded talks (prototype audit) | 18 for 3 real misses; 8 on a talk with none | not re-run on those recordings; see eval below |
+| Alert precision (labelled set) | ~8 % | 0.94 (slide sync) / 0.94 (speech only) |
+| Install footprint | ~1.2 GB venv (PyTorch) | ~300 MB macOS app bundle + ~275 MB models downloaded once |
+
+**Text eval** (`uv run python eval/run_eval.py`; six talks, two held-out decks)
+
+| Scenario | Position | Ad-lib stability | Precision | Recall | Coverage recall |
+|---|---|---|---|---|---|
+| With slide sync | 98.8 % | 1.00 | 0.94 | 0.94 | 0.95 |
+| Speech only | 98.8 % | 1.00 | 0.94 | 1.00 | 0.95 |
+
+**End-to-end audio eval** (`eval/run_audio_eval.py`, real models, synthetic speech from macOS `say`)
+
+| Condition | Precision | Recall | Coverage | WER | Latency p50 / p95 / max |
+|---|---|---|---|---|---|
+| Clean, real time | 0.89 | 1.00 | 0.94 | 7.4 % | 0.86 / 1.00 / 1.09 s |
+| 10 dB SNR noise | 0.84 | 1.00 | 0.93 | 12.4 % | – |
+| 10 dB SNR, no hotwords | 0.80 | 1.00 | 0.93 | 13.1 % | – |
+
+The synthetic voices are cleaner than real rooms, so expect real-world numbers
+to be somewhat lower. Real recordings are the most valuable next addition.
+
+## Decisions
+
+- [DECISIONS.md](DECISIONS.md): 23 logged decisions, including the name
+  (Throughline over Cuecard/Waypoint), MIT, default models, privacy defaults
+  and PyInstaller.
+- ADRs: [0001 PySide6](docs/adr/0001-desktop-ui-toolkit.md),
+  [0002 speech](docs/adr/0002-speech-recognition.md),
+  [0003 embeddings](docs/adr/0003-embedding-model.md),
+  [0004 tracker](docs/adr/0004-position-tracker.md).
+- The name lives in `src/throughline/branding.py`. A full rename also needs the
+  package directory, `pyproject.toml` and the docs.
+
+## Not tested (could not be tested here)
+
+- **Windows and Linux at runtime.** CI runs the tests there; nothing was run
+  on a real machine. PowerPoint COM sync (`slides/sync.py:PowerPointComProbe`)
+  and the Windows reduced-motion check are untested.
+- **Keynote/PowerPoint AppleScript sync and pynput key following** against
+  the real apps. Both need macOS Automation/Accessibility permission prompts,
+  which can't be granted headlessly.
+- **A real microphone in a real room.** All audio evals use synthesized speech
+  plus added noise. Calibration constants (`services/calibration.py`) are
+  reasoned defaults, not fitted to recordings.
+- **On-screen behaviour**: dragging, snapping and click-through on multiple
+  monitors; transparency under Wayland; screen readers (VoiceOver, Narrator, NVDA).
+- **Frozen builds** on Windows, Linux and Intel macOS (only macOS arm64 was
+  built and self-tested locally). The release workflow has never run.
+- **Cloud summary providers** against live APIs (no keys used). Request
+  formats follow the public docs; the Anthropic default model id is
+  `claude-haiku-5-5`.
+- Startup time on low-end Windows laptops, where the 5 s target has the least headroom.
+
+## Owner to-do
+
+Prepared but deliberately not done, per the brief:
+
+1. **Review and merge** `overhaul` into `main`.
+2. **Releases**: push a tag (`git tag v0.2.0 && git push origin v0.2.0`) to run
+   `.github/workflows/release.yml`; check the draft release and its assets, then publish.
+3. **Code signing** (optional, removes OS warnings): see
+   [docs/install-unsigned.md](docs/install-unsigned.md). You'll need an Apple
+   Developer ID ($99/yr) and a Windows Authenticode certificate.
+4. **GitHub Pages**: Settings → Pages → deploy from branch `main`, folder `/site`.
+5. **Issue templates / labels**: the feedback link opens `issues/new/choose`.
+   Add templates (and a `crash` label for crash reports) if you want structured reports.
+6. **Analytics endpoint** (optional): `services/telemetry.py` queues opt-in
+   events locally; set `ENDPOINT` and add a sender if you choose a service.
+7. **Trademark check** on "Throughline" before launch.
+8. **Record a GIF** of a real rehearsal for the README (placeholder comment in README).
+9. **Launch posts**: drafts in [docs/launch](docs/launch/). Post when releases exist.
+10. **Test on Windows** with PowerPoint, and on macOS with Keynote: start a
+    slideshow, check the overlay follows slides, and grant permissions when asked.
+11. Review [PRIVACY.md](PRIVACY.md); it's a draft written for this app, not legal advice.
+
+The two older copies of the repo (`~/Desktop/teleprompter`,
+`~/Desktop/projects/teleprompter`) were left alone because they contain
+uncommitted work. Delete them yourself once you've checked them.
+
+## Future (out of scope for this overhaul)
+
+- Zoom, Google Meet, Microsoft Teams and OBS integrations; hiding the overlay
+  from screen capture.
+- Google Slides, Canva and Teams Live slide sync.
+- Speaker diarisation for panels and Q&A tracking.
+- On-device LLM summaries bundled (rather than via Ollama).
+- Mobile companion as a remote or clicker.
+
+## Next 5 things
+
+1. **Collect 10–20 real rehearsal recordings** (with consent), label them,
+   and add them to the eval. Refit calibration and thresholds on real data.
+2. **Run on Windows** with PowerPoint; fix whatever COM sync and key following turn up.
+3. **Ship v0.2.0** through the release workflow; sign the macOS build if possible.
+4. **Session controller tests**: `ui/session.py` and `ui/onboarding.py` are
+   the least-tested modules (25 % and 0 %); add pytest-qt tests with fake pipelines.
+5. **Time-aligned report charts** (pace and coverage drawn as charts, not
+   tables) and a "practise the slides you missed" rehearsal mode.
