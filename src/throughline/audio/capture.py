@@ -115,19 +115,19 @@ class MicrophoneSource:
 
         self._stopped.clear()
         try:
-            self._stream = self._open(sd, SAMPLE_RATE)
-            self._resampler = None
-        except sd.PortAudioError:
-            native = int(sd.query_devices(self._device, "input")["default_samplerate"])
-            logger.info("Device refused 16 kHz; capturing at %d Hz and resampling", native)
             try:
+                self._stream = self._open(sd, SAMPLE_RATE)
+                self._resampler = None
+            except sd.PortAudioError:
+                native = int(sd.query_devices(self._device, "input")["default_samplerate"])
+                logger.info("Device refused 16 kHz; capturing at %d Hz and resampling", native)
                 self._stream = self._open(sd, native)
-            except sd.PortAudioError as exc:
-                raise _device_error() from exc
-            self._resampler = Resampler(native)
-        except (ValueError, OSError) as exc:
+                self._resampler = Resampler(native)
+            self._stream.start()
+        except (sd.PortAudioError, ValueError, OSError, KeyError, TypeError) as exc:
+            # A busy device, a revoked permission or an unplugged mic all end
+            # up here; the user needs one clear message either way.
             raise _device_error() from exc
-        self._stream.start()
 
     def _open(self, sd: Any, rate: int) -> Any:
         return sd.InputStream(
