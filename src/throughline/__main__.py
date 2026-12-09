@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from throughline import __version__
 from throughline.branding import APP_NAME
@@ -70,7 +72,18 @@ def self_test() -> int:
     return 0 if sample_deck_path().is_file() else 1
 
 
+def _ensure_streams() -> None:
+    """Windowed builds (PyInstaller ``console=False`` on Windows) have no stdout/stderr;
+    give them a sink so argparse and ``--self-test`` can't crash. The exit code still
+    reports the result."""
+    if sys.stdout is None:
+        sys.stdout = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 - lives for the process
+    if sys.stderr is None:
+        sys.stderr = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 - lives for the process
+
+
 def main(argv: list[str] | None = None) -> int:
+    _ensure_streams()
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.self_test:
         return self_test()
