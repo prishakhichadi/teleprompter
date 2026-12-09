@@ -151,7 +151,14 @@ def is_presentation_app(name: str) -> bool:
 
 
 class SlideSync:
-    """Polls a probe and follows navigation keys; reports changes to ``on_slide``."""
+    """Polls a probe and follows navigation keys; reports changes to ``on_slide``.
+
+    Key following is deliberately conservative: only arrow and page keys
+    (what clickers send), never while a modifier is held (so our own
+    ``ctrl+alt+→`` hotkey isn't counted twice), and only while a presentation
+    app is frontmost. The frontmost app is looked up on the polling thread,
+    because keyboard callbacks must return quickly or macOS disables them.
+    """
 
     def __init__(
         self,
@@ -167,9 +174,11 @@ class SlideSync:
         self._probe = probe
         self._follow_keys = follow_keys
         self._frontmost = frontmost
+        self._front_app = ""
         self._stop = threading.Event()
         self._last: int | None = None
         self._probe_active = False
+        self._modifiers: set[str] = set()
         self._thread: threading.Thread | None = None
         self._listener: Any = None
 
@@ -179,21 +188,22 @@ class SlideSync:
         return self._probe_active
 
     def start(self) -> None:
-        if self._probe is not None:
+        if self._probe is not None or self._follow_keys:
             self._thread = threading.Thread(target=self._poll, name="slide-probe", daemon=True)
             self._thread.start()
         if self._follow_keys:
             self._start_key_listener()
 
     def stop(self) -> None:
+        """Signal the threads to end; never blocks the caller (the UI thread)."""
         self._stop.set()
         if self._listener is not None:
             self._listener.stop()
             self._listener = None
-        if self._thread is not None:
-            self._thread.join(timeout=2.0)
 
     def poll_once(self) -> None:
+        if self._follow_keys:
+            self._front_app = self._frontmost()
         if self._probe is None:
             return
         index = self._probe.current_slide()
@@ -203,17 +213,24 @@ class SlideSync:
             self._on_slide(index, SlideChangeSource.PRESENTATION_APP)
 
     def _poll(self) -> None:
+        self.poll_once()
         while not self._stop.wait(POLL_INTERVAL_S):
             self.poll_once()
 
     def handle_key(self, key_name: str) -> None:
         """React to a navigation key pressed in the presentation app."""
-        if self._probe_active:
-            return  # the app itself will tell us; avoid double-counting
+        if key_name in _MODIFIERS:
+            self._modifiers.add(key_name)
+            return
+        if self._probe_active or self._modifiers:
+            return  # the app reports itself, or this is a shortcut, not navigation
         step = _KEY_STEPS.get(key_name)
-        if step is None or not is_presentation_app(self._frontmost()):
+        if step is None or not is_presentation_app(self._front_app):
             return
         self._on_step(step)
+
+    def handle_release(self, key_name: str) -> None:
+        self._modifiers.discard(key_name)
 
     def _start_key_listener(self) -> None:
         try:
@@ -221,12 +238,14 @@ class SlideSync:
         except ImportError:  # pragma: no cover - pynput is a hard dependency
             return
 
-        def on_press(key: Any) -> None:
-            name = getattr(key, "name", None) or getattr(key, "char", None) or ""
-            self.handle_key(str(name))
+        def name_of(key: Any) -> str:
+            return str(getattr(key, "name", None) or getattr(key, "char", None) or "")
 
         try:
-            self._listener = keyboard.Listener(on_press=on_press)
+            self._listener = keyboard.Listener(
+                on_press=lambda key: self.handle_key(name_of(key)),
+                on_release=lambda key: self.handle_release(name_of(key)),
+            )
             self._listener.start()
         except Exception:
             logger.warning("Key following unavailable on this system", exc_info=True)
@@ -237,12 +256,25 @@ _KEY_STEPS: Final = {
     "right": 1,
     "down": 1,
     "page_down": 1,
-    "space": 1,
-    "enter": 1,
-    "n": 1,
     "left": -1,
     "up": -1,
     "page_up": -1,
-    "backspace": -1,
-    "p": -1,
 }
+"""Arrow and page keys only: space, enter and letters are also typing keys."""
+_MODIFIERS: Final = frozenset(
+    {
+        "ctrl",
+        "ctrl_l",
+        "ctrl_r",
+        "alt",
+        "alt_l",
+        "alt_r",
+        "alt_gr",
+        "cmd",
+        "cmd_l",
+        "cmd_r",
+        "shift",
+        "shift_l",
+        "shift_r",
+    }
+)

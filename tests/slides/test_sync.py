@@ -43,12 +43,31 @@ def test_keys_followed_only_in_presentation_app_without_probe() -> None:
         follow_keys=False,
         frontmost=lambda: front["name"],
     )
+    sync._follow_keys = True
+    sync.poll_once()
     sync.handle_key("right")
     sync.handle_key("page_up")
-    sync.handle_key("a")
+    sync.handle_key("space")  # typing key, not navigation
     front["name"] = "slack"
+    sync.poll_once()
     sync.handle_key("right")
     assert steps == [1, -1]
+
+
+def test_keys_with_modifiers_are_shortcuts_not_navigation() -> None:
+    steps = []
+    sync = SlideSync(
+        lambda i, s: None, steps.append, follow_keys=False, frontmost=lambda: "keynote"
+    )
+    sync._follow_keys = True
+    sync.poll_once()
+    sync.handle_key("ctrl")
+    sync.handle_key("alt")
+    sync.handle_key("right")
+    sync.handle_release("ctrl")
+    sync.handle_release("alt")
+    sync.handle_key("right")
+    assert steps == [1]
 
 
 def test_keys_ignored_while_probe_answers() -> None:
@@ -75,8 +94,9 @@ def test_polling_thread_and_key_listener_lifecycle(monkeypatch) -> None:
     created = []
 
     class FakeListener:
-        def __init__(self, on_press) -> None:
+        def __init__(self, on_press, on_release) -> None:
             self.on_press = on_press
+            self.on_release = on_release
             created.append(self)
 
         def start(self) -> None:
@@ -95,6 +115,7 @@ def test_polling_thread_and_key_listener_lifecycle(monkeypatch) -> None:
     slide_sync.start()
     assert seen.wait(2)
     created[0].on_press(type("Key", (), {"name": "right"})())
+    created[0].on_release(type("Key", (), {"name": "right"})())
     slide_sync.stop()
     assert steps == []  # probe answered, so keys are not double-counted
 
