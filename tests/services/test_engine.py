@@ -254,3 +254,40 @@ def test_event_bus_isolates_failing_subscribers() -> None:
     unsubscribe()
     bus.publish(event)
     assert received == [event]
+
+
+def test_failed_start_still_ends_session_on_stop() -> None:
+    bus = EventBus()
+    events: list[Event] = []
+    bus.subscribe(events.append)
+    deck = _deck()
+    engine = SessionEngine(
+        deck,
+        bus=bus,
+        source=BrokenMicrophone(np.zeros(10, dtype=np.float32)),
+        vad=EnergyVad(),
+        recognizer=ScriptedRecognizer([]),
+        matcher=ScriptMatcher(deck, BagOfWordsEmbedder()),
+    )
+    engine.start()
+    _wait_for(events, ErrorRaised)
+    engine.resume()
+    assert not engine.is_listening
+    engine.stop(timeout=3)
+    assert any(isinstance(e, SessionEnded) for e in events)
+
+
+def test_stop_finishes_even_if_stop_marker_is_dropped(monkeypatch) -> None:
+    from throughline.services import engine as engine_module
+
+    original_put = SessionEngine._put
+
+    def drop_stop(self, item):  # type: ignore[no-untyped-def]
+        if type(item).__name__ == "_Stop":
+            return
+        original_put(self, item)
+
+    monkeypatch.setattr(SessionEngine, "_put", drop_stop)
+    monkeypatch.setattr(engine_module, "_STOP_POLL_S", 0.02)
+    events, _ = _run(["asphalt stores heat all day"])
+    assert isinstance(events[-1], SessionEnded)

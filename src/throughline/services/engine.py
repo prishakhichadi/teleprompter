@@ -67,6 +67,7 @@ logger = logging.getLogger(__name__)
 
 _FRAME_TIMEOUT_S: Final = 0.2
 _QUEUE_LIMIT: Final = 64
+_STOP_POLL_S: Final = 0.2
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,7 +205,9 @@ class SessionEngine:
             self._publish(EngineStateChanged(self.now(), EngineState.PAUSED))
 
     def resume(self) -> None:
-        if not self._listening.is_set() and not self._stopping.is_set():
+        if self._audio_done() or self._stopping.is_set():
+            return  # nothing to resume: the microphone never started or is stopping
+        if not self._listening.is_set():
             self._listening.set()
             self._publish(EngineStateChanged(self.now(), EngineState.LISTENING))
 
@@ -271,34 +274,66 @@ class SessionEngine:
     # ---------------------------------------------------------------- processing thread
 
     def _run_processing(self) -> None:
+        # Whatever happens, a stopped engine always ends the session, so the UI
+        # never waits forever for ``SessionEnded``.
+        try:
+            if self._start_listening():
+                self._process_until_stopped()
+            else:
+                self._stopping.wait()
+        except Exception:
+            logger.exception("Engine processing stopped unexpectedly")
+            self._publish(
+                ErrorRaised(
+                    self.now(),
+                    "Throughline stopped following your talk.",
+                    "Finish the session to see your report, then start a new one.",
+                )
+            )
+            self._stopping.wait()
+        finally:
+            self._finish()
+
+    def _start_listening(self) -> bool:
+        """Embed the deck and open the microphone. False (after reporting) on failure."""
         try:
             self._matcher.prepare()
         except ThroughlineError as exc:
             self._fail(exc)
-            return
+            return False
         # Announce the opening slide without claiming a slide source is connected:
         # until one reports, the tracker follows the speech across slides.
         self._emit(
             [SlideChanged(self.now(), 0, SlideChangeSource.MANUAL), self._position_snapshot()]
         )
         with self._lifecycle:
-            if not self._stopping.is_set():
-                try:
-                    self._source.start()
-                except ThroughlineError as exc:
-                    self._fail(exc)
-                    return
-                self._listening.set()
-                self._audio_thread = threading.Thread(
-                    target=self._run_audio, name="engine-audio", daemon=True
-                )
-                self._audio_thread.start()
-                self._publish(EngineStateChanged(self.now(), EngineState.LISTENING))
+            if self._stopping.is_set():
+                return True
+            try:
+                self._source.start()
+            except ThroughlineError as exc:
+                self._fail(exc)
+                return False
+            self._listening.set()
+            self._audio_thread = threading.Thread(
+                target=self._run_audio, name="engine-audio", daemon=True
+            )
+            self._audio_thread.start()
+            self._publish(EngineStateChanged(self.now(), EngineState.LISTENING))
+        return True
 
+    def _process_until_stopped(self) -> None:
         while True:
-            item = self._work.get()
+            try:
+                item = self._work.get(timeout=_STOP_POLL_S)
+            except queue.Empty:
+                # The _Stop marker can be dropped when the queue is full; once
+                # stopping is set and the backlog is drained, finish anyway.
+                if self._stopping.is_set() and self._audio_done():
+                    return
+                continue
             if isinstance(item, _Stop):
-                break
+                return
             try:
                 self._handle(item)
             except ThroughlineError as exc:
@@ -313,7 +348,9 @@ class SessionEngine:
                         "Tracking continues; if it keeps happening, restart the session.",
                     )
                 )
-        self._finish()
+
+    def _audio_done(self) -> bool:
+        return self._audio_thread is None or not self._audio_thread.is_alive()
 
     def _handle(self, item: _WorkItem) -> None:
         if isinstance(item, _Phrase):
