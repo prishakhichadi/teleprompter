@@ -21,9 +21,11 @@ classifiers = [
     "Topic :: Office/Business :: Office Suites",
 ]
 dependencies = [
+    "model2vec>=0.6",
     "numpy>=1.26",
     "platformdirs>=4.2",
     "pydantic>=2.7",
+    "python-pptx>=1.0",
 ]
 
 [project.scripts]
@@ -64,6 +66,8 @@ ignore = [
     "PLR2004",  # magic values in tests and small comparisons are clearer inline
     "S603",     # subprocess calls use fixed argument lists, never a shell
     "S607",     # osascript/say are resolved from PATH on purpose
+    "PLC0415",  # heavy dependencies (models, Qt, pptx) are imported lazily on purpose
+    "SIM905",   # word lists read better as a split string
     "RUF001", "RUF002", "RUF003",  # typographic dashes and quotes in user-facing text are deliberate
 ]
 
