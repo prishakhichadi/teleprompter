@@ -1,0 +1,26 @@
+{
+  "description": "Close reading of the speaker notes with light rewording and filler words. Nothing is skipped.",
+  "deck": "sample",
+  "voice": "Samantha",
+  "rate_wpm": 180,
+  "utterances": [
+    {"slide": 0, "text": "Good morning, everyone.", "covers": ["s0.n0"]},
+    {"slide": 0, "text": "Today I want to, um, convince you that planting street trees is the cheapest way to cool our cities.", "covers": ["s0.n1"]},
+    {"slide": 0, "text": "I'll cover the problem, the evidence, the costs, and what we can do this year.", "covers": ["s0.n2"]},
+    {"slide": 1, "text": "Cities are measurably hotter than the countryside around them, sometimes by seven degrees.", "covers": ["s1.n0"]},
+    {"slide": 1, "text": "Dark surfaces like asphalt soak up sunlight all day and release it at night, so neighborhoods never really cool down.", "covers": ["s1.n1"]},
+    {"slide": 1, "text": "And this matters, because heat waves are basically the deadliest kind of extreme weather.", "covers": ["s1.n2"]},
+    {"slide": 2, "text": "Shade is the obvious benefit.", "covers": ["s2.n0"]},
+    {"slide": 2, "text": "A shaded sidewalk can be twenty degrees cooler than one in full sun.", "covers": ["s2.n1"]},
+    {"slide": 2, "text": "Trees also release water vapour through their leaves, which cools the air around them, like a natural air conditioner.", "covers": ["s2.n2"]},
+    {"slide": 2, "text": "Studies show that, you know, adding ten percent more canopy lowers the hottest temperatures of the day.", "covers": ["s2.n3"]},
+    {"slide": 3, "text": "Planting one street tree costs roughly three hundred dollars.", "covers": ["s3.n0"]},
+    {"slide": 3, "text": "Over its life, every dollar spent comes back about twofold, through lower energy bills and better health.", "covers": ["s3.n1"]},
+    {"slide": 3, "text": "The catch is maintenance. Young trees need watering for their first three years, and that's where most programs fail.", "covers": ["s3.n2"]},
+    {"slide": 4, "text": "So first, we should map the hottest blocks and plant there first.", "covers": ["s4.n0"]},
+    {"slide": 4, "text": "Second, we can, uh, recruit residents to adopt and water young trees.", "covers": ["s4.n1"]},
+    {"slide": 4, "text": "Finally, I am asking the council to fund five hundred trees from this year's parks budget.", "covers": ["s4.n2"]},
+    {"slide": 4, "text": "Thank you.", "covers": ["s4.n3"]}
+  ],
+  "expected_missed": []
+}
