@@ -117,9 +117,10 @@ def _offer_crash_reports(crashes: CrashReporter, parent: object) -> None:
         box = QMessageBox(parent if isinstance(parent, QWidget) else None)
         box.setWindowTitle("Throughline closed unexpectedly")
         box.setText(
-            "Would you like to report it? Review the details below: they contain no audio, "
-            "script text or file names. Reporting opens a pre-filled GitHub issue that you "
-            "submit yourself."
+            "Would you like to report it? Review the details below first: they contain no "
+            "audio, and your home folder name is removed, but an error message can include "
+            "a file name or a few words of text. Reporting opens a pre-filled GitHub issue "
+            "that you can edit before submitting."
         )
         details = QPlainTextEdit(report)
         details.setReadOnly(True)

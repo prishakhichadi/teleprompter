@@ -170,3 +170,7 @@ def test_global_hotkeys_report_unavailable_backend(monkeypatch) -> None:
     hotkeys = GlobalHotkeys(HotkeySettings(), _actions())
     assert not hotkeys.start()
     assert "aren't available" in hotkeys.error
+
+
+def test_issue_url_stays_short_for_long_reports() -> None:
+    assert len(issue_url("x" * 5000)) < 7000

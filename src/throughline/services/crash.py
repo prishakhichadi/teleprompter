@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 MAX_REPORT_CHARS: Final = 5000
+MAX_ISSUE_BODY_CHARS: Final = 1800
+"""GitHub rejects very long URLs; the tail of a traceback is the useful part."""
 CRASH_SUFFIX: Final = ".crash.txt"
 
 
@@ -88,7 +90,10 @@ def issue_url(report: str) -> str:
         {
             "title": "Crash report",
             "labels": "crash",
-            "body": f"What were you doing when it happened?\n\n```\n{report}\n```",
+            "body": (
+                "What were you doing when it happened?\n\n"
+                f"```\n{report[-MAX_ISSUE_BODY_CHARS:]}\n```"
+            ),
         }
     )
     return f"{REPOSITORY_URL}/issues/new?{query}"
