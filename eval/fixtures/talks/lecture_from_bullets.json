@@ -1,0 +1,20 @@
+{
+  "description": "Student explaining a bullets-only deck in their own words. Skips the Calvin cycle location and the carbon dioxide point at the end.",
+  "deck": "lecture_bullets_only",
+  "voice": "Karen",
+  "rate_wpm": 175,
+  "utterances": [
+    {"slide": 0, "text": "Today I'll explain how plants make their own food from light.", "covers": ["s0.b0"]},
+    {"slide": 1, "text": "Plants take in carbon dioxide from the air through tiny pores in the leaves called stomata.", "covers": ["s1.b0"]},
+    {"slide": 1, "text": "The roots pull up water from the soil.", "covers": ["s1.b1"]},
+    {"slide": 1, "text": "And the green pigment, chlorophyll, absorbs the sunlight.", "covers": ["s1.b2"]},
+    {"slide": 2, "text": "The first stage happens inside the thylakoid membranes.", "covers": ["s2.b0"]},
+    {"slide": 2, "text": "Here water molecules are split, and that is where the oxygen comes from.", "covers": ["s2.b1"]},
+    {"slide": 2, "text": "This stage makes the energy carriers ATP and NADPH.", "covers": ["s2.b2"]},
+    {"slide": 3, "text": "In the second stage the plant fixes carbon dioxide and builds sugar.", "covers": ["s3.b1"]},
+    {"slide": 3, "text": "It spends the ATP and NADPH that were made in the light stage.", "covers": ["s3.b2"]},
+    {"slide": 4, "text": "So why should we care? Nearly all the oxygen we breathe comes from photosynthesis.", "covers": ["s4.b0"]},
+    {"slide": 4, "text": "And it is the foundation of almost every food chain on earth.", "covers": ["s4.b1"]}
+  ],
+  "expected_missed": ["s3.b0", "s4.b2"]
+}
