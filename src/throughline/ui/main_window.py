@@ -37,7 +37,7 @@ from throughline.domain.events import (
 )
 from throughline.domain.events import SlideChanged as SlideChangedEvent
 from throughline.domain.model import Importance
-from throughline.errors import DeckImportError
+from throughline.errors import DeckImportError, ThroughlineError
 from throughline.report.render import to_html, to_markdown
 from throughline.services.factory import load_deck
 from throughline.services.history import SessionHistory
@@ -342,7 +342,7 @@ class MainWindow(QMainWindow):
         self._prepare_step = label("", "caption")
         self._prepare_retry = button("Try again", self.start_session)
         self._prepare_retry.setVisible(False)
-        back = button("Back", lambda: self._pages.setCurrentWidget(self._review))
+        back = button("Back", self._cancel_preparation)
         return page(
             self._prepare_title,
             self._prepare_detail,
@@ -351,9 +351,28 @@ class MainWindow(QMainWindow):
             hstack(self._prepare_retry, back, stretch_last=True),
         )
 
+    def _current(self, sender: object) -> bool:
+        """True when a signal comes from the live session, not an abandoned one."""
+        return self._session is not None and sender is self._session
+
+    def _drop_session(self) -> None:
+        if self._session is not None:
+            self._session.cancel()
+            self._session.deleteLater()
+            self._session = None
+
+    def _cancel_preparation(self) -> None:
+        if self._session is not None and not self._session.started:
+            self._drop_session()
+        self._pages.setCurrentWidget(self._review)
+
     def start_session(self) -> None:
         if self._deck is None:
             return
+        if self._session is not None:
+            if self._session.started:
+                return  # a session is already running
+            self._drop_session()
         self._prepare_retry.setVisible(False)
         self._prepare_title.setText("Getting ready…")
         self._prepare_bar.setRange(0, 0)
@@ -365,7 +384,9 @@ class MainWindow(QMainWindow):
             self._store,
             self._paths,
             reduced_motion=self._reduced_motion,
+            parent=self,
         )
+        session.settings_changed.connect(self._on_session_settings)
         session.progress.connect(self._on_prepare_progress)
         session.failed.connect(self._on_prepare_failed)
         session.ready.connect(self._on_session_ready)
@@ -374,7 +395,13 @@ class MainWindow(QMainWindow):
         self._session = session
         session.prepare()
 
+    def _on_session_settings(self, settings: Settings) -> None:
+        if self._current(self.sender()):
+            self._settings = settings
+
     def _on_prepare_progress(self, model: str, fraction: float, detail: str) -> None:
+        if not self._current(self.sender()):
+            return
         if fraction < 0:
             self._prepare_bar.setRange(0, 0)
         else:
@@ -383,17 +410,21 @@ class MainWindow(QMainWindow):
         self._prepare_step.setText(f"Downloading the {model.lower()} model: {detail}")
 
     def _on_prepare_failed(self, message: str) -> None:
-        self._session = None
+        if not self._current(self.sender()):
+            return
+        self._drop_session()
+        self._on_prepare_failed_text(message)
         self._prepare_title.setText("Couldn't get ready")
-        self._prepare_bar.setRange(0, 100)
-        self._prepare_bar.setValue(0)
-        self._prepare_step.setText(message)
-        self._prepare_retry.setVisible(True)
 
     def _on_session_ready(self) -> None:
-        if self._session is None:
+        if not self._current(self.sender()) or self._session is None:
             return
-        self._session.start()
+        try:
+            self._session.start()
+        except ThroughlineError as exc:
+            self._drop_session()
+            self._on_prepare_failed_text(exc.user_text())
+            return
         self._live_status.setText("Listening. Start presenting whenever you're ready.")
         self._live_error.setVisible(False)
         if self._session.hotkey_error:
@@ -455,6 +486,8 @@ class MainWindow(QMainWindow):
             self._session.toggle_pause()
 
     def _on_session_event(self, event: Event) -> None:
+        if not self._current(self.sender()):
+            return
         if isinstance(event, AudioLevel):
             self._live_meter.set_rms(event.rms)
             self._live_quiet.setVisible(self._live_meter.level < 0.15)
@@ -499,11 +532,21 @@ class MainWindow(QMainWindow):
             label("Your report", "title"), self._report_view, actions, grow=self._report_view
         )
 
+    def _on_prepare_failed_text(self, message: str) -> None:
+        self._prepare_title.setText("Couldn't start")
+        self._prepare_bar.setRange(0, 100)
+        self._prepare_bar.setValue(0)
+        self._prepare_step.setText(message)
+        self._prepare_retry.setVisible(True)
+        self._pages.setCurrentWidget(self._preparing)
+
     def _on_session_finished(self, report: SessionReport) -> None:
-        self._session = None
+        if not self._current(self.sender()):
+            return
+        self._drop_session()
         self._report = report
         history = SessionHistory(self._paths.history).entries(report.deck_title)
-        self._report_view.setHtml(to_html(report, history))
+        self._report_view.setHtml(to_html(report, history, cloud=self._settings.cloud_enabled))
         self._pages.setCurrentWidget(self._report_page)
 
     def _export_markdown(self) -> None:
@@ -514,7 +557,10 @@ class MainWindow(QMainWindow):
         )
         if path:
             history = SessionHistory(self._paths.history).entries(self._report.deck_title)
-            Path(path).write_text(to_markdown(self._report, history), encoding="utf-8")
+            Path(path).write_text(
+                to_markdown(self._report, history, cloud=self._settings.cloud_enabled),
+                encoding="utf-8",
+            )
 
     def _export_pdf(self) -> None:
         if self._report is None:
@@ -524,7 +570,9 @@ class MainWindow(QMainWindow):
         )
         if path:
             history = SessionHistory(self._paths.history).entries(self._report.deck_title)
-            export_pdf(to_html(self._report, history), Path(path))
+            export_pdf(
+                to_html(self._report, history, cloud=self._settings.cloud_enabled), Path(path)
+            )
 
     def _go_home(self) -> None:
         self._refresh_home()
@@ -545,7 +593,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt override
         if self._session is not None:
-            self._session.stop()
+            # Stop synchronously so the report is still saved to history.
+            self._session.shutdown()
+            self._drop_session()
         super().closeEvent(event)
 
 

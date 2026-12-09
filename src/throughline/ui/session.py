@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, QRect, QTimer, Signal
 from throughline.audio.capture import MicrophoneSource, list_input_devices
 from throughline.domain.analytics import build_report
 from throughline.domain.events import Event, SessionEnded, SlideChangeSource
-from throughline.errors import ThroughlineError
+from throughline.errors import AudioDeviceError, ThroughlineError
 from throughline.services.event_bus import EventBus
 from throughline.services.factory import PipelineBuilder, create_engine
 from throughline.services.hotkeys import GlobalHotkeys, HotkeyActions
@@ -35,9 +35,14 @@ logger = logging.getLogger(__name__)
 
 
 def microphone_index(name: str | None) -> int | None:
+    """Index of the saved microphone, or ``None`` for the system default."""
     if not name:
         return None
-    for device in list_input_devices():
+    try:
+        devices = list_input_devices()
+    except AudioDeviceError:
+        return None  # the engine reports the real problem when it opens the mic
+    for device in devices:
         if device.name == name:
             return device.index
     logger.info("Saved microphone %r not found; using the default", name)
@@ -54,6 +59,8 @@ class SessionController(QObject):
     engine_event = Signal(object)
     finished = Signal(object)
     """The ``SessionReport`` once the session has stopped."""
+    settings_changed = Signal(object)
+    """The session saved new settings (e.g. the overlay was moved)."""
     _prepared = Signal(object)
     _toggle_overlay_requested = Signal()
 
@@ -65,8 +72,9 @@ class SessionController(QObject):
         paths: AppPaths,
         *,
         reduced_motion: bool,
+        parent: QObject | None = None,
     ) -> None:
-        super().__init__()
+        super().__init__(parent)
         self._deck = deck
         self._settings = settings
         self._settings_store = store
@@ -83,6 +91,8 @@ class SessionController(QObject):
         self._state = initial_state(deck)
         self._started_wall = ""
         self._stopping = False
+        self._cancelled = False
+        self._finished = False
         self._prepared.connect(self._on_prepared)
         self._toggle_overlay_requested.connect(self.toggle_overlay)
         self._tick = QTimer(self)
@@ -109,7 +119,7 @@ class SessionController(QObject):
 
         def work() -> None:
             try:
-                pipeline = builder.build(self._deck, self.progress.emit)
+                pipeline = builder.build(self._deck, self._report_progress)
             except ThroughlineError as exc:
                 self.failed.emit(exc.user_text())
                 return
@@ -124,7 +134,21 @@ class SessionController(QObject):
 
         threading.Thread(target=work, name="prepare-session", daemon=True).start()
 
+    def _report_progress(self, label: str, fraction: float, detail: str) -> None:
+        if not self._cancelled:
+            self.progress.emit(label, fraction, detail)
+
+    def cancel(self) -> None:
+        """Abandon preparation: a late result is ignored instead of starting a session."""
+        self._cancelled = True
+
+    @property
+    def started(self) -> bool:
+        return self._engine is not None
+
     def _on_prepared(self, pipeline: Pipeline) -> None:
+        if self._cancelled:
+            return
         self._pipeline = pipeline
         self.ready.emit()
 
@@ -245,12 +269,26 @@ class SessionController(QObject):
         )
         self._settings = self._settings.model_copy(update={"overlay": overlay})
         self._settings_store.save(self._settings)
+        self.settings_changed.emit(self._settings)
 
     def _refresh_overlay(self) -> None:
         if self._overlay is not None and self._engine is not None:
             self._overlay.set_state(self._state, self._engine.now())
 
     # ------------------------------------------------------------- events
+
+    def shutdown(self, timeout: float = 3.0) -> None:
+        """Stop synchronously (the app is closing) and still save the session."""
+        self._cancelled = True
+        if self._engine is None or self._finished:
+            return
+        self._stopping = True
+        self._tick.stop()
+        for component in (self._sync, self._hotkeys):
+            if component is not None:
+                component.stop()
+        self._engine.stop(timeout=timeout)
+        self._finish()
 
     def _on_event(self, event: Event) -> None:
         self._state = reduce(self._state, event, self._deck)
@@ -262,8 +300,9 @@ class SessionController(QObject):
 
     def _finish(self) -> None:
         engine = self._engine
-        if engine is None:
+        if engine is None or self._finished:
             return
+        self._finished = True
         report = build_report(self._deck, engine.stop())
         if self._overlay is not None:
             self._overlay.close()
