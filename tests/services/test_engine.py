@@ -84,7 +84,10 @@ def _run(
     *,
     config: EngineConfig | None = None,
     commands: list[tuple[int, str]] | None = None,
+    until: type[Event] | None = None,
 ) -> tuple[list[Event], SessionEngine]:
+    """Play the talk, then stop. ``until`` waits for that event first, so slow
+    machines don't stop the engine before it has processed the last phrase."""
     bus = EventBus()
     events: list[Event] = []
     done = threading.Event()
@@ -108,9 +111,19 @@ def _run(
     deadline = threading.Event()
     while not source.exhausted and not deadline.wait(0.02):
         pass
+    if until is not None:
+        _wait_for(events, until)
     engine.stop(timeout=5)
     assert done.wait(5)
     return events, engine
+
+
+def _wait_for(events: list[Event], kind: type[Event], timeout: float = 5.0) -> None:
+    pause = threading.Event()
+    for _ in range(int(timeout / 0.02)):
+        if any(isinstance(e, kind) for e in events):
+            return
+        pause.wait(0.02)
 
 
 def test_session_tracks_speech_and_reports_missed_point() -> None:
@@ -118,7 +131,8 @@ def test_session_tracks_speech_and_reports_missed_point() -> None:
         [
             "asphalt stores heat all day",
             "each street tree costs three hundred dollars",
-        ]
+        ],
+        until=PointMissed,
     )
     states = [e.state for e in events if isinstance(e, EngineStateChanged)]
     assert states[0] is EngineState.LOADING
@@ -149,7 +163,9 @@ def test_ghost_summary_when_key_section_skipped() -> None:
         transcribe_partials=False,
         ghost_min_key_points=1,
     )
-    events, _ = _run(["each street tree costs three hundred dollars"], config=config)
+    events, _ = _run(
+        ["each street tree costs three hundred dollars"], config=config, until=GhostSummary
+    )
     summaries = [e for e in events if isinstance(e, GhostSummary)]
     assert summaries
     assert summaries[0].provider == "Local"
@@ -215,6 +231,7 @@ def test_microphone_failure_is_reported_with_fix() -> None:
         matcher=ScriptMatcher(deck, BagOfWordsEmbedder()),
     )
     engine.start()
+    _wait_for(events, ErrorRaised)
     engine.stop()
     errors = [e for e in events if isinstance(e, ErrorRaised)]
     assert errors
