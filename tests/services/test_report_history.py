@@ -47,3 +47,45 @@ def test_history_round_trip_and_progress_table(tmp_path: Path, report) -> None:
     saved = json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))
     assert saved["report"]["deck_title"] == "T&T"
     assert history.clear() == 3
+
+
+def test_full_report_sections_render(report) -> None:
+    from dataclasses import replace
+
+    from throughline.domain.analytics import PacePoint, TimelineEntry, TimelineKind
+    from throughline.services.history import HistoryEntry
+
+    rich = replace(
+        report,
+        tips=("Slow down a little.",),
+        missed_must_say=("Mention the budget",),
+        missed_key=("Mention the budget", "Show the map"),
+        fillers={"um": 3},
+        pace=(PacePoint(0.0, 150.0), PacePoint(30.0, 170.0)),
+        timeline=(TimelineEntry(12.0, TimelineKind.MISSED, "Show the map"),),
+    )
+    history = [
+        HistoryEntry("a", "2026-12-01", "T&T", "rehearsal", 60, 0.5, 140, 2.0, 1),
+        HistoryEntry("b", "2026-12-02", "T&T", "rehearsal", 60, 0.8, 150, 1.0, 0),
+    ]
+    markdown = to_markdown(rich, history)
+    for heading in (
+        "What to try next",
+        "Missed key points",
+        "Filler words",
+        "Pace over time",
+        "Timeline",
+        "Your progress",
+    ):
+        assert heading in markdown
+    assert markdown.count("Mention the budget") == 1
+    html = to_html(rich, history)
+    for heading in (
+        "What to try next",
+        "Missed key points",
+        "Pace over time",
+        "Timeline",
+        "Your progress",
+    ):
+        assert heading in html
+    assert "“um” × 3" in html

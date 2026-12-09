@@ -41,7 +41,12 @@ jobs:
       - run: uv run ruff format --check src tests eval scripts
       - run: uv run ruff check src tests eval scripts
       - run: uv run mypy
-      - run: uv run pytest -q -m "not models" --cov --cov-report=term
+      - name: Tests (core logic coverage must stay at or above 85 %)
+        run: >-
+          uv run pytest -q -m "not models" --cov-report=term
+          --cov=throughline.domain --cov=throughline.matching --cov=throughline.services
+          --cov=throughline.settings --cov=throughline.slides --cov=throughline.summary
+          --cov=throughline.report --cov-fail-under=85
 
 
   eval:

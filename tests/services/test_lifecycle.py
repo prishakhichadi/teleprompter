@@ -78,3 +78,95 @@ def test_hotkey_bindings_skip_blank_and_duplicates() -> None:
     assert "" not in mapping
     mapping["<ctrl>+<alt>+o"]()
     assert calls == ["t"]
+
+
+class _Response:
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self):  # type: ignore[no-untyped-def]
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+
+def test_latest_release_reports_only_newer(monkeypatch) -> None:
+    import urllib.request
+
+    from throughline.services import updates
+
+    body = json.dumps({"tag_name": "v9.0.0", "html_url": "https://example.test/r"}).encode()
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _Response(body))
+    release = updates.latest_release("0.2.0")
+    assert release is not None
+    assert release.version == "9.0.0"
+    assert updates.latest_release("9.0.0") is None
+
+
+def test_latest_release_swallows_network_errors(monkeypatch) -> None:
+    import urllib.request
+    from urllib.error import URLError
+
+    from throughline.services import updates
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise URLError("offline")
+
+    monkeypatch.setattr(urllib.request, "urlopen", fail)
+    assert updates.latest_release("0.2.0") is None
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _Response(b"[]"))
+    assert updates.latest_release("0.2.0") is None
+
+
+class _FakeListener:
+    started = False
+    stopped = False
+
+    def __init__(self, mapping) -> None:  # type: ignore[no-untyped-def]
+        if "bad" in mapping:
+            raise ValueError("bad combo")
+        self.mapping = mapping
+
+    def start(self) -> None:
+        _FakeListener.started = True
+
+    def stop(self) -> None:
+        _FakeListener.stopped = True
+
+
+def _actions() -> HotkeyActions:
+    return HotkeyActions(*(lambda: None for _ in range(5)))
+
+
+def test_global_hotkeys_start_stop_and_invalid(monkeypatch) -> None:
+    from pynput import keyboard
+
+    from throughline.services.hotkeys import GlobalHotkeys
+
+    monkeypatch.setattr(keyboard, "GlobalHotKeys", _FakeListener)
+    hotkeys = GlobalHotkeys(HotkeySettings(), _actions())
+    assert hotkeys.start()
+    hotkeys.stop()
+    assert _FakeListener.started
+    assert _FakeListener.stopped
+    broken = GlobalHotkeys(HotkeySettings(toggle_overlay="bad"), _actions())
+    assert not broken.start()
+    assert "isn't valid" in broken.error
+
+
+def test_global_hotkeys_report_unavailable_backend(monkeypatch) -> None:
+    from pynput import keyboard
+
+    from throughline.services.hotkeys import GlobalHotkeys
+
+    def explode(mapping):  # type: ignore[no-untyped-def]
+        raise RuntimeError("no display")
+
+    monkeypatch.setattr(keyboard, "GlobalHotKeys", explode)
+    hotkeys = GlobalHotkeys(HotkeySettings(), _actions())
+    assert not hotkeys.start()
+    assert "aren't available" in hotkeys.error
