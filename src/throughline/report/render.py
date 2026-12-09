@@ -1,0 +1,122 @@
+"""Render a session report as Markdown (export) or HTML (in-app and PDF)."""
+
+from __future__ import annotations
+
+import html
+from typing import TYPE_CHECKING, Final
+
+from throughline.domain.analytics import COMFORTABLE_WPM, TimelineKind
+
+if TYPE_CHECKING:
+    from throughline.domain.analytics import SessionReport
+    from throughline.services.history import HistoryEntry
+
+_TIMELINE_ICONS: Final = {
+    TimelineKind.SLIDE: "▸",
+    TimelineKind.MISSED: "○",
+    TimelineKind.RECOVERED: "●",
+    TimelineKind.PAUSE: "‖",
+    TimelineKind.OFF_SCRIPT: "~",
+}
+
+
+def clock(seconds: float) -> str:
+    minutes, secs = divmod(round(seconds), 60)
+    return f"{minutes}:{secs:02d}"
+
+
+def to_markdown(report: SessionReport, history: list[HistoryEntry] | None = None) -> str:
+    lines = [
+        f"# {report.deck_title}: rehearsal report",
+        "",
+        f"- **Duration:** {clock(report.duration_s)}",
+        f"- **Coverage:** {report.coverage_ratio:.0%} of tracked points",
+        f"- **Average pace:** {report.average_wpm:.0f} words/min "
+        f"(comfortable: {COMFORTABLE_WPM[0]}–{COMFORTABLE_WPM[1]})",
+        f"- **Filler words:** {report.filler_total} ({report.fillers_per_minute:.1f}/min)",
+        f"- **Long pauses:** {len(report.long_pauses)}",
+        "",
+    ]
+    if report.tips:
+        lines += ["## What to try next", "", *[f"- {tip}" for tip in report.tips], ""]
+    if report.missed_must_say or report.missed_key:
+        lines += ["## Missed key points", ""]
+        lines += [f"- **Must say:** {text}" for text in report.missed_must_say]
+        lines += [f"- {text}" for text in report.missed_key if text not in report.missed_must_say]
+        lines.append("")
+    lines += ["## Coverage by slide", "", "| Slide | Covered | Time |", "|---|---|---|"]
+    lines += [
+        f"| {s.slide_index + 1}. {s.title} | {s.covered}/{s.total} | {clock(s.seconds)} |"
+        for s in report.slides
+    ]
+    lines.append("")
+    if report.fillers:
+        lines += ["## Filler words", ""]
+        lines += [f"- “{word}”: {count}" for word, count in sorted(report.fillers.items())]
+        lines.append("")
+    if report.pace:
+        lines += ["## Pace over time", "", "| From | Words/min |", "|---|---|"]
+        lines += [f"| {clock(p.at)} | {p.wpm:.0f} |" for p in report.pace]
+        lines.append("")
+    if report.timeline:
+        lines += ["## Timeline", ""]
+        lines += [f"- `{clock(e.at)}` {_TIMELINE_ICONS[e.kind]} {e.label}" for e in report.timeline]
+        lines.append("")
+    if history and len(history) > 1:
+        lines += ["## Your progress on this deck", "", "| Date | Coverage | Pace | Fillers/min |"]
+        lines.append("|---|---|---|---|")
+        lines += [
+            f"| {h.started} | {h.coverage_ratio:.0%} | {h.average_wpm:.0f} | "
+            f"{h.fillers_per_minute:.1f} |"
+            for h in history
+        ]
+        lines.append("")
+    lines.append("_Generated locally by Throughline. Nothing left your device._")
+    return "\n".join(lines) + "\n"
+
+
+def to_html(report: SessionReport, history: list[HistoryEntry] | None = None) -> str:
+    """Self-contained HTML, styled for QTextDocument (in-app view and PDF)."""
+    e = html.escape
+    rows = "".join(
+        f"<tr><td>{s.slide_index + 1}. {e(s.title)}</td>"
+        f"<td align='right'>{s.covered}/{s.total}</td>"
+        f"<td align='right'>{clock(s.seconds)}</td></tr>"
+        for s in report.slides
+    )
+    missed = "".join(f"<li><b>Must say:</b> {e(t)}</li>" for t in report.missed_must_say) + "".join(
+        f"<li>{e(t)}</li>" for t in report.missed_key if t not in report.missed_must_say
+    )
+    tips = "".join(f"<li>{e(t)}</li>" for t in report.tips)
+    fillers = ", ".join(f"“{e(w)}” × {n}" for w, n in sorted(report.fillers.items())) or "None"
+    pace = " ".join(f"{clock(p.at)}: {p.wpm:.0f}" for p in report.pace)
+    timeline = "".join(
+        f"<li><tt>{clock(t.at)}</tt> {_TIMELINE_ICONS[t.kind]} {e(t.label)}</li>"
+        for t in report.timeline
+    )
+    progress = ""
+    if history and len(history) > 1:
+        progress = (
+            "<h3>Your progress on this deck</h3><table width='100%'>"
+            + "".join(
+                f"<tr><td>{e(h.started)}</td><td align='right'>{h.coverage_ratio:.0%}</td>"
+                f"<td align='right'>{h.average_wpm:.0f} wpm</td>"
+                f"<td align='right'>{h.fillers_per_minute:.1f} fillers/min</td></tr>"
+                for h in history
+            )
+            + "</table>"
+        )
+    return f"""
+    <h2>{e(report.deck_title)}</h2>
+    <p><b>{report.coverage_ratio:.0%}</b> covered · <b>{clock(report.duration_s)}</b> ·
+       <b>{report.average_wpm:.0f}</b> words/min · <b>{report.filler_total}</b> filler words ·
+       <b>{len(report.long_pauses)}</b> long pauses</p>
+    {f"<h3>What to try next</h3><ul>{tips}</ul>" if tips else ""}
+    {f"<h3>Missed key points</h3><ul>{missed}</ul>" if missed else ""}
+    <h3>Coverage by slide</h3><table width='100%'>{rows}</table>
+    <h3>Filler words</h3><p>{fillers}</p>
+    {f"<h3>Pace over time (words/min)</h3><p>{pace}</p>" if pace else ""}
+    {progress}
+    {f"<h3>Timeline</h3><ul>{timeline}</ul>" if timeline else ""}
+    <p><i>Generated locally by Throughline. Nothing left your device.</i></p>
+    """
