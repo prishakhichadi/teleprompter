@@ -21,11 +21,16 @@ classifiers = [
     "Topic :: Office/Business :: Office Suites",
 ]
 dependencies = [
+    "faster-whisper>=1.1",
+    "keyring>=24",
     "model2vec>=0.6",
     "numpy>=1.26",
     "platformdirs>=4.2",
     "pydantic>=2.7",
+    "pypdf>=4.0",
+    "python-docx>=1.1",
     "python-pptx>=1.0",
+    "sounddevice>=0.4.6",
 ]
 
 [project.scripts]
@@ -73,7 +78,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR0915", "PLC0415"]
-"eval/**" = ["T20", "S101"]
+"eval/**" = ["T20", "S101", "PLR0915"]
 "scripts/**" = ["T20"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
@@ -87,7 +92,7 @@ packages = ["throughline"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["pptx.*", "sounddevice", "faster_whisper.*", "pynput.*", "docx.*", "keyring.*", "model2vec.*", "pypdf.*"]
+module = ["pptx.*", "sounddevice", "faster_whisper.*", "pynput.*", "docx.*", "keyring.*", "model2vec.*", "pypdf.*", "onnxruntime.*", "huggingface_hub.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
