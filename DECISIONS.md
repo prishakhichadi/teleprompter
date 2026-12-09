@@ -1,0 +1,30 @@
+# Decisions log
+
+Decisions made during the overhaul, newest last. Larger ones have an ADR in
+[docs/adr](docs/adr/README.md).
+
+| # | Decision | Why | Alternatives |
+|---|---|---|---|
+| 1 | **Name: Throughline** | Says what the product protects (the thread of your talk), not what it is built from; easy to say and spell; works as a verb-free brand. Lives only in `src/throughline/branding.py` so a rename is one file plus the package name. | *Cuecard* (generic, many existing apps), *Waypoint* (navigation connotation, crowded name). Trademark search not done: owner to check before launch. |
+| 2 | **Licence: MIT** | Maximises adoption and contributions for a free desktop tool; all dependencies are MIT/BSD/Apache or LGPL (PySide6, dynamically linked). | Apache-2.0 (patent grant, more boilerplate), GPL (limits reuse). |
+| 3 | **UI: PySide6** | See ADR 0001. | Tkinter, PyQt6, Tauri/Electron. |
+| 4 | **Speech: faster-whisper `base.en` int8 + Silero VAD** | See ADR 0002. Worst real-time latency 1.09 s. | tiny.en, small.en, Moonshine. |
+| 5 | **Embeddings: model2vec `potion-base-32M`** | See ADR 0003. Best eval score, no PyTorch. | MiniLM, bge-small, potion-8M/retrieval. |
+| 6 | **Tracker: windowed priors + confidence bands** | See ADR 0004. Alert precision ~8 % → ~94 %. | Global argmax (prototype). |
+| 7 | **Python ≥ 3.10, uv, hatchling src layout** | 3.10 is the oldest version still receiving security fixes that all dependencies support; uv gives a lockfile and fast CI. | Poetry, pip-tools. |
+| 8 | **Missed points shown as a calm amber count, never red or flashing** | Presenters glance at the overlay under stress; alarm colours raise anxiety and draw the audience's eye if the screen is shared. | Red badge, toast popups. |
+| 9 | **Live mode alerts only Key and must-say points; Rehearsal shows everything** | Live needs calm; rehearsal needs complete feedback. | One mode with a slider. |
+| 10 | **Ghost presenter defaults to a local extractive summary** | Instant, private, works offline. Ollama/OpenAI/Anthropic are opt-in; the overlay and home screen show "Cloud summary on" whenever text can leave the device. | Cloud by default. |
+| 11 | **API keys in the OS keychain (`keyring`)** | Never stored in settings files or logs. | Encrypted settings file. |
+| 12 | **Default cloud models: `gpt-4o-mini`, `claude-haiku-5-5`, Ollama `llama3.2:3b`** | Smallest/cheapest current model of each provider; recovery summaries are a few short lines. Editable in settings. | Larger models (slower, costlier). |
+| 13 | **Auto-advance off by default, and it never presses keys** | Auto-advance only moves Throughline's own slide pointer; sending keystrokes to PowerPoint could skip a slide in front of an audience. | Synthetic key presses. |
+| 14 | **Slide sync: AppleScript (macOS) / COM (Windows) probes first, key following second** | Probes are exact and need no Accessibility permission; key following covers other apps. Keys are ignored while a probe answers to avoid double counting. | Key following only. |
+| 15 | **Update check on by default, toggleable** | Only fetches the latest release tag from the GitHub API; sends no user data. Unsigned builds have no auto-updater, so users need a nudge. | Off by default. |
+| 16 | **Usage analytics off by default, local queue, no endpoint configured** | No service may be signed up for in this overhaul; the queue is allow-listed to event names and numbers so the owner can wire an endpoint later without changing what is collected. | Third-party SDK. |
+| 17 | **Crash reports: local file, consent, user submits a pre-filled GitHub issue** | No crash service needed; the home folder is redacted; the user reviews every report. | Sentry (needs an account, sends automatically). |
+| 18 | **Reports: Markdown + PDF via Qt's QPdfWriter** | No extra PDF dependency. | ReportLab, WeasyPrint. |
+| 19 | **Session history as one JSON file per session, on device** | Simple, inspectable, easy to delete ("Keep history" toggle). | SQLite. |
+| 20 | **Models downloaded on first run from Hugging Face, not bundled** | Keeps installers small and lets users pick model size; onboarding shows size and progress. | Bundled weights (~275 MB larger installers). |
+| 21 | **Calibration shifts the match threshold by at most −0.15/+0.08** | Asymmetric so a poor reading makes tracking more forgiving but never much stricter. | No calibration. |
+| 22 | **PyInstaller for installers** | Mature support for PySide6 and CTranslate2 native libraries on all three OSes; one spec file. | Briefcase (weaker native-library handling), Nuitka (slow builds). |
+| 23 | **No video-call / screen-share / cloud-slides integrations** | Out of scope by brief; listed under Future in HANDOFF.md. | — |
