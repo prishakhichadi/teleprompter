@@ -1,0 +1,162 @@
+"""What the overlay shows, derived from engine events. Pure and Qt-free.
+
+Keeping this separate from the widget means the overlay's behaviour (what
+text appears, when the badge changes, when a recovery card shows or clears)
+is unit-tested without a display.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from enum import Enum
+from typing import TYPE_CHECKING, Final
+
+from throughline.domain.events import (
+    EngineState,
+    EngineStateChanged,
+    ErrorRaised,
+    Event,
+    GhostSummary,
+    PointMissed,
+    PointRecovered,
+    PositionChanged,
+    SlideChanged,
+    TrackingStatus,
+    TranscriptUpdate,
+)
+
+if TYPE_CHECKING:
+    from throughline.domain.model import Deck
+
+GHOST_VISIBLE_S: Final = 25.0
+TRANSCRIPT_TAIL_CHARS: Final = 140
+
+
+class Indicator(Enum):
+    """The small status dot. Colors map to calm tokens, never red."""
+
+    PREPARING = "preparing"
+    LISTENING = "listening"
+    PAUSED = "paused"
+    UNSURE = "unsure"
+    OFF_SCRIPT = "off_script"
+    ERROR = "error"
+
+    @property
+    def label(self) -> str:
+        return _INDICATOR_LABELS[self]
+
+
+_INDICATOR_LABELS: Final = {
+    Indicator.PREPARING: "Getting ready…",
+    Indicator.LISTENING: "Listening",
+    Indicator.PAUSED: "Paused",
+    Indicator.UNSURE: "Following loosely",
+    Indicator.OFF_SCRIPT: "Off script",
+    Indicator.ERROR: "Needs attention",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class MissedItem:
+    point_id: str
+    slide_number: int
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class OverlayState:
+    indicator: Indicator = Indicator.PREPARING
+    slide_number: int = 1
+    slide_count: int = 0
+    current: str = ""
+    upcoming: str = ""
+    missed: tuple[MissedItem, ...] = ()
+    ghost_lines: tuple[str, ...] = ()
+    ghost_provider: str = ""
+    ghost_until: float = 0.0
+    ghost_points: frozenset[str] = field(default_factory=frozenset)
+    transcript: str = ""
+    message: str = ""
+
+    @property
+    def missed_count(self) -> int:
+        return len(self.missed)
+
+    @property
+    def slide_label(self) -> str:
+        return f"Slide {self.slide_number} of {self.slide_count}" if self.slide_count else ""
+
+    def ghost_visible(self, now: float) -> bool:
+        return bool(self.ghost_lines) and now < self.ghost_until
+
+
+def initial_state(deck: Deck) -> OverlayState:
+    first = deck.points[0].text if deck.points else ""
+    return OverlayState(slide_count=len(deck.slides), upcoming=first)
+
+
+def reduce(state: OverlayState, event: Event, deck: Deck) -> OverlayState:  # noqa: PLR0911
+    """Return the overlay state after ``event``."""
+    if isinstance(event, PositionChanged):
+        return _on_position(state, event, deck)
+    if isinstance(event, SlideChanged):
+        return replace(state, slide_number=event.slide_index + 1)
+    if isinstance(event, PointMissed):
+        point = deck.point(event.point_id)
+        item = MissedItem(point.id, point.slide_index + 1, point.text)
+        return replace(state, missed=(*state.missed, item))
+    if isinstance(event, PointRecovered):
+        missed = tuple(m for m in state.missed if m.point_id != event.point_id)
+        ghost_points = state.ghost_points - {event.point_id}
+        if state.ghost_points and not ghost_points:
+            return replace(state, missed=missed, ghost_lines=(), ghost_points=frozenset())
+        return replace(state, missed=missed, ghost_points=ghost_points)
+    if isinstance(event, GhostSummary):
+        return replace(
+            state,
+            ghost_lines=event.lines,
+            ghost_provider=event.provider,
+            ghost_until=event.at + GHOST_VISIBLE_S,
+            ghost_points=frozenset(event.point_ids),
+        )
+    if isinstance(event, TranscriptUpdate):
+        tail = event.text[-TRANSCRIPT_TAIL_CHARS:]
+        return replace(state, transcript=tail)
+    if isinstance(event, EngineStateChanged):
+        return _on_engine_state(state, event)
+    if isinstance(event, ErrorRaised):
+        return replace(state, indicator=Indicator.ERROR, message=f"{event.message} {event.fix}")
+    return state
+
+
+def _on_position(state: OverlayState, event: PositionChanged, deck: Deck) -> OverlayState:
+    indicator = {
+        TrackingStatus.ON_SCRIPT: Indicator.LISTENING,
+        TrackingStatus.LOW_CONFIDENCE: Indicator.UNSURE,
+        TrackingStatus.OFF_SCRIPT: Indicator.OFF_SCRIPT,
+    }[event.status]
+    if state.indicator in {Indicator.PAUSED, Indicator.PREPARING, Indicator.ERROR}:
+        indicator = state.indicator
+    current = deck.point(event.point_id).text if event.point_id else state.current
+    upcoming = deck.point(event.next_point_id).text if event.next_point_id else ""
+    return replace(
+        state,
+        indicator=indicator,
+        current=current,
+        upcoming=upcoming,
+        slide_number=event.slide_index + 1,
+    )
+
+
+def _on_engine_state(state: OverlayState, event: EngineStateChanged) -> OverlayState:
+    mapping = {
+        EngineState.LOADING: Indicator.PREPARING,
+        EngineState.READY: Indicator.PREPARING,
+        EngineState.LISTENING: Indicator.LISTENING,
+        EngineState.PAUSED: Indicator.PAUSED,
+        EngineState.ERROR: Indicator.ERROR,
+    }
+    indicator = mapping.get(event.state, state.indicator)
+    message = "" if indicator is Indicator.LISTENING else state.message
+    return replace(state, indicator=indicator, message=message or event.detail)
