@@ -1,82 +1,108 @@
-Real-Time Presentation Co-Pilot
+# Throughline
 
-A low-latency desktop assistant that tracks live speech against a slide script in real time. It uses semantic matching to detect missed points and displays them through a non-intrusive overlay, helping presenters stay on track without breaking flow.
+**You'll never lose your place or forget a key point again.**
 
-Tech Stack & Components
+Throughline is a free desktop co-pilot for presenters. It listens while you
+talk, follows you through your speaker notes or script even when you
+paraphrase, and quietly shows what you're on, what's next, and anything you
+skipped. Afterwards it gives you a report on coverage, pace and filler words.
 
-Speech-to-Text (STT)
+Your voice is transcribed **on your computer**. Nothing is uploaded unless you
+turn on a cloud summary provider yourself.
 
-OpenAI Whisper (local, CPU-only, VAD enabled)
+![The overlay in rehearsal mode, with a recovery summary for skipped points](docs/images/overlay-rehearsal.png)
 
-Natural Language Processing
+<!-- TODO(owner): replace with a short screen-recording GIF of a real rehearsal. -->
 
-SentenceTransformers
+## Quick start
 
-Cosine similarity for paraphrase-aware matching
+1. **Download** the installer for your OS from
+   [Releases](https://github.com/prishakhichadi/teleprompter/releases), or run
+   from source (below).
+2. **Set up** in about two minutes: allow the microphone, download the speech
+   models (~275 MB, once), and read four lines so Throughline tunes to your voice.
+3. **Open your deck** (PowerPoint, PDF, Word, Markdown or a text script), tick
+   the points you must not skip, and press **Start**. Present as usual.
 
-Tracking Logic
+```bash
+# From source (Python 3.10+ and uv)
+git clone https://github.com/prishakhichadi/teleprompter
+cd teleprompter
+uv sync
+uv run throughline
+```
 
-Greedy forward-only progress tracking (no backtracking)
+## What it does
 
-UI
+- **Follows paraphrase.** Matching is by meaning, not exact words, using
+  speaker notes, script sentences and slide bullets.
+- **Calm overlay.** The current point is large enough to read from a metre
+  away; the next point sits underneath; skipped points become a small amber
+  "2 to revisit" count. No red, no flashing. Reduced-motion settings are respected.
+- **Ghost presenter.** Skip a key section and a short recovery card shows what
+  you left out, built locally from your own notes (or by Ollama, OpenAI or
+  Anthropic if you opt in).
+- **Rehearsal and Live modes.** Rehearsal shows everything plus a live
+  transcript; Live shows only key and must-say points.
+- **Stays in step with your slides.** Reads the slide number from PowerPoint
+  and Keynote, follows arrow and clicker keys, and has global hotkeys.
+- **Reports.** Per-slide coverage, missed must-say points, words per minute
+  over time, filler words, long pauses and a timeline, with progress across
+  rehearsals. Export to Markdown or PDF.
 
-Tkinter / CustomTkinter
+## Privacy
 
-Always-on-top overlay window
+| Data | Where it goes |
+|---|---|
+| Microphone audio | Processed in memory on your computer; never saved or uploaded |
+| Transcripts, scripts, reports | Stay on your computer (history can be turned off) |
+| Recovery summaries | Local by default. With a cloud provider on, only the skipped points' text is sent to that provider, and the app shows **"Cloud summary on"** |
+| API keys | Stored in your OS keychain |
+| Update check | Asks GitHub for the latest version number (can be turned off) |
+| Usage statistics / crash reports | Off by default; see [PRIVACY.md](PRIVACY.md) |
 
-Audio
+## Support
 
-SoundDevice
+| | Windows 10/11 | macOS 11+ | Linux |
+|---|---|---|---|
+| App and overlay | ✅ CI-tested | ✅ CI-tested, used on Apple Silicon | Best effort (X11; Wayland limits overlay placement) |
+| PowerPoint slide sync | Implemented (COM)* | Implemented (AppleScript)* | — |
+| Keynote slide sync | — | Implemented (AppleScript)* | — |
+| Arrow/clicker key following, global hotkeys | Implemented* | Implemented* (needs Accessibility permission) | X11 only |
+| Import | .pptx .pdf .docx .md .txt | same | same |
 
-Architecture
-Audio Pipeline
+\* Covered by unit tests, not yet verified against the real apps and devices.
+Reports welcome.
 
-Microphone input → Whisper (CPU) → Transcribed text
+CPU only, with no GPU needed. Tested on an Apple M1 with 8 GB RAM, where the
+end-to-end delay from the end of a phrase to the overlay update was **0.86 s
+median and 1.09 s worst case**.
 
-Script Extraction
+## FAQ
 
-Extracts text from PPT slides and speaker notes
+**Does it work if I don't read my script word for word?**
+Yes, that's the point. Paraphrase is matched by meaning; ad-libs are ignored.
 
-Applies weighted priority to emphasize key content
+**What if my deck has no speaker notes?**
+Paste a script on the review screen, or Throughline will follow your slide text.
 
-Semantic Alignment
+**Will the audience see the overlay?**
+Only if you share the screen it is on. Put it on your presenter screen or laptop.
 
-Converts both script sentences and live speech into embeddings
+**Which languages?**
+English by default. Choose a multilingual speech model in Settings for others.
 
-Handles heavy paraphrasing and non-verbatim delivery
+**Keynote files (.key)?**
+Export to PDF or PowerPoint first. Throughline still syncs with Keynote while you present.
 
-State Tracking
+**It says the build is from an unidentified developer.**
+Releases are not code-signed yet. See [docs/install-unsigned.md](docs/install-unsigned.md).
 
-A greedy progress algorithm advances through the script
+## Contributing
 
-Identifies skipped or missed sentences in real time
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
+Bug reports and ideas: [open an issue](https://github.com/prishakhichadi/teleprompter/issues/new/choose).
 
-Setup & Execution
-Install Dependencies
-pip install -r requirements.txt
+## Licence
 
-Run Application
-python ffmain.py
-
-Core Logic Snippets
-Semantic Matching
-# Script sentences are embedded once; speech is embedded live
-similarity = util.cos_sim(speech_embedding, script_embeddings)
-best_match_idx = torch.argmax(similarity)
-
-Greedy Tracker
-# Prevents backtracking and identifies skipped content
-if current_match_idx > last_match_idx:
-    missed_sentences = script[last_match_idx + 1 : current_match_idx]
-    update_overlay(missed_sentences)
-
-Key Features
-
-Local Processing
-Runs entirely on CPU with no cloud dependencies.
-
-Weighted Context Awareness
-Combines slide text and speaker notes with configurable importance.
-
-Adaptive Thresholds
-Similarity thresholds adjust dynamically based on recent speaker confidence.
+[MIT](LICENSE)
