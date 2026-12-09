@@ -10,3 +10,9 @@ __pycache__/
 
 # OS files
 .DS_Store
+
+# Agent notes and scratch files (never committed)
+CLAUDE.md
+.claude/
+NOTES.local.md
+scratch/
