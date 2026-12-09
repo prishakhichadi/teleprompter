@@ -144,6 +144,7 @@ class SessionEngine:
         self._work: queue.Queue[_WorkItem] = queue.Queue(maxsize=_QUEUE_LIMIT)
         self._listening = threading.Event()
         self._stopping = threading.Event()
+        self._source_started = False
         self._started_at = 0.0
         self._audio_thread: threading.Thread | None = None
         self._processing_thread: threading.Thread | None = None
@@ -205,7 +206,7 @@ class SessionEngine:
             self._publish(EngineStateChanged(self.now(), EngineState.PAUSED))
 
     def resume(self) -> None:
-        if self._audio_done() or self._stopping.is_set():
+        if not self._source_started or self._stopping.is_set():
             return  # nothing to resume: the microphone never started or is stopping
         if not self._listening.is_set():
             self._listening.set()
@@ -314,6 +315,7 @@ class SessionEngine:
             except ThroughlineError as exc:
                 self._fail(exc)
                 return False
+            self._source_started = True
             self._listening.set()
             self._audio_thread = threading.Thread(
                 target=self._run_audio, name="engine-audio", daemon=True
