@@ -17,3 +17,7 @@ CLAUDE.md
 NOTES.local.md
 scratch/
 eval/audio/
+
+# Build output
+build/
+dist/

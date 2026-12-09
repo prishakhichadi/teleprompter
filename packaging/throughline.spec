@@ -1,0 +1,71 @@
+# PyInstaller spec for Throughline. Build with:
+#   uv run --group package pyinstaller packaging/throughline.spec --noconfirm
+# Models are NOT bundled: they download on first run (see onboarding).
+# ruff: noqa
+import sys
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
+
+ROOT = Path(SPECPATH).parent
+APP_NAME = "Throughline"
+VERSION = "0.2.0"
+
+datas = (
+    collect_data_files("throughline", includes=["resources/*.pptx"])
+    + collect_data_files("faster_whisper", includes=["assets/*.onnx"])
+    + copy_metadata("throughline")
+)
+binaries = collect_dynamic_libs("ctranslate2") + collect_dynamic_libs("onnxruntime")
+hiddenimports = [
+    "pynput.keyboard._darwin",
+    "pynput.keyboard._win32",
+    "pynput.keyboard._xorg",
+    "pynput.mouse._darwin",
+    "pynput.mouse._win32",
+    "pynput.mouse._xorg",
+]
+if sys.platform == "win32":
+    hiddenimports += ["comtypes.client"]
+
+a = Analysis(
+    [str(ROOT / "packaging" / "launcher.py")],
+    pathex=[str(ROOT / "src")],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
+    excludes=["tkinter", "torch", "matplotlib", "IPython", "PySide6.QtWebEngineCore"],
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name=APP_NAME,
+    console=False,
+    icon=None,
+)
+coll = COLLECT(exe, a.binaries, a.datas, name=APP_NAME)
+
+if sys.platform == "darwin":
+    app = BUNDLE(
+        coll,
+        name=f"{APP_NAME}.app",
+        bundle_identifier="io.github.prishakhichadi.throughline",
+        version=VERSION,
+        info_plist={
+            "CFBundleShortVersionString": VERSION,
+            "NSHighResolutionCapable": True,
+            "LSMinimumSystemVersion": "11.0",
+            "NSMicrophoneUsageDescription": (
+                "Throughline listens while you present to keep your place in your script. "
+                "Audio is processed on this Mac and never uploaded."
+            ),
+            "NSAppleEventsUsageDescription": (
+                "Throughline reads the current slide number from Keynote or PowerPoint "
+                "so it stays in step with your slideshow."
+            ),
+        },
+    )
