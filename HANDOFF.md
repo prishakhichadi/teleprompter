@@ -12,7 +12,7 @@ embeddings and a windowed tracker. The window opens in about 1 s (was 9–12 s).
 The worst measured delay from the end of a phrase to the overlay update is
 1.09 s (was 4.4 s). Alert precision on the labelled set is about 94 % (was
 about 8 %). The work includes onboarding, an overlay, slide sync, ghost
-summaries, reports with history, packaging, CI and docs. It has 175 tests;
+summaries, reports with history, packaging, CI and docs. It has 181 tests;
 core-logic coverage is 91 %.
 
 ## Phases
@@ -80,6 +80,32 @@ to be somewhat lower. Real recordings are the most valuable next addition.
 - The name lives in `src/throughline/branding.py`. A full rename also needs the
   package directory, `pyproject.toml` and the docs.
 
+## Review pass
+
+An independent review of the whole branch found 7 confirmed bugs and
+several smaller ones. All the confirmed ones are fixed, each in its own
+`fix:` commit with a test where one was practical:
+
+- The session could hang on "Finishing…" after a mic failure, or when the
+  work queue was full.
+- Pressing Back while loading still started the session.
+- Closing the window mid-talk lost the report.
+- The overlay error dot stayed stuck after one hiccup.
+- Overlay position was overwritten by stale settings.
+- Typing keys and our own hotkeys stepped slides.
+- Windows release builds crashed in the smoke test, and the retired
+  `macos-13` runner was still in the workflow.
+- Smaller fixes: the report's privacy footer, crash-report wording,
+  microphone leaks in onboarding, and resize saving.
+
+Still open (plausible, not confirmed):
+
+- `SlideSync` polls `osascript` every 0.4 s. Each call can take up to 1.5 s
+  when an app is busy, which delays slide sync but doesn't block the UI.
+- Key following can't tell a running PowerPoint/Keynote slideshow from
+  editing when the AppleScript/COM probe isn't answering. With the probe
+  working, keys are ignored and the probe is used instead.
+
 ## Not tested (could not be tested here)
 
 - **Windows and Linux at runtime.** CI runs the tests there; nothing was run
@@ -94,7 +120,9 @@ to be somewhat lower. Real recordings are the most valuable next addition.
 - **On-screen behaviour**: dragging, snapping and click-through on multiple
   monitors; transparency under Wayland; screen readers (VoiceOver, Narrator, NVDA).
 - **Frozen builds** on Windows, Linux and Intel macOS (only macOS arm64 was
-  built and self-tested locally). The release workflow has never run.
+  built and self-tested locally). The release workflow has never run. The
+  `macos-15-intel` runner label was chosen to replace the retired `macos-13`;
+  if GitHub rejects it, swap in whichever Intel macOS label is current.
 - **Cloud summary providers** against live APIs (no keys used). Request
   formats follow the public docs; the Anthropic default model id is
   `claude-haiku-5-5`.
@@ -142,6 +170,7 @@ uncommitted work. Delete them yourself once you've checked them.
 2. **Run on Windows** with PowerPoint; fix whatever COM sync and key following turn up.
 3. **Ship v0.2.0** through the release workflow; sign the macOS build if possible.
 4. **Session controller tests**: `ui/session.py` and `ui/onboarding.py` are
-   the least-tested modules (25 % and 0 %); add pytest-qt tests with fake pipelines.
+   the least-tested modules; their lifecycle bugs were found by review, not by
+   tests. Add pytest-qt tests with a fake `PipelineBuilder` and `ArraySource`.
 5. **Time-aligned report charts** (pace and coverage drawn as charts, not
    tables) and a "practise the slides you missed" rehearsal mode.
