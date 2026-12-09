@@ -215,12 +215,15 @@ class SettingsDialog(QDialog):
         self._analytics.setChecked(privacy.usage_analytics)
         self._crashes = QCheckBox("Offer to send crash reports (you review each one first)")
         self._crashes.setChecked(privacy.crash_reports)
+        self._updates = QCheckBox("Check GitHub for new versions (sends no personal data)")
+        self._updates.setChecked(self._settings.check_for_updates)
         form.addRow("Recovery summaries", self._provider)
         form.addRow("", self._provider_note)
         form.addRow("API key", self._api_key)
         form.addRow(self._history)
         form.addRow(self._analytics)
         form.addRow(self._crashes)
+        form.addRow(self._updates)
         form.addRow(
             label(
                 "Your audio and transcripts never leave this computer. Usage statistics contain "
@@ -259,6 +262,7 @@ class SettingsDialog(QDialog):
                 return
         current = self._settings
         update = {
+            "check_for_updates": self._updates.isChecked(),
             "speech": current.speech.model_copy(
                 update={
                     "model": self._model.currentData(),

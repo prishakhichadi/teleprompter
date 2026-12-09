@@ -172,11 +172,13 @@ def test_settings_dialog_round_trip(qtbot) -> None:
     dialog._opacity.setValue(60)
     dialog._compact.setChecked(True)
     dialog._hotkey_fields["next_slide"].setText("<ctrl>+<alt>+n")
+    dialog._updates.setChecked(False)
     dialog._save()
     result = dialog.result_settings()
     assert result.overlay.opacity == pytest.approx(0.6)
     assert result.overlay.compact
     assert result.hotkeys.next_slide == "<ctrl>+<alt>+n"
+    assert not result.check_for_updates
 
 
 def test_settings_dialog_blocks_english_model_for_other_language(qtbot, monkeypatch) -> None:
