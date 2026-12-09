@@ -97,6 +97,10 @@ class Onboarding(QDialog):
 
     def _go(self, index: int) -> None:
         self._pages.setCurrentIndex(index)
+        if index != 1:
+            # Leaving the mic check, or skipping calibration: release the microphone.
+            self._recording = None
+            self._close_microphone()
         if index == 1:
             self._open_microphone()
         elif index == 2:
