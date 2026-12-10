@@ -55,3 +55,18 @@ def test_every_icon_renders_tinted(qapp) -> None:
 def test_icon_has_disabled_variant(qapp) -> None:
     result = icon("mic", "#000000", disabled="#888888")
     assert not result.isNull()
+
+
+def test_resources_load_through_a_packaged_apps_path_type(qapp, monkeypatch) -> None:
+    """The packaged app serves resources as a MultiplexedPath, whose joinpath takes
+    one part at a time on Python 3.11; joining two at once crashed it on launch."""
+    from importlib import resources
+    from importlib.readers import MultiplexedPath
+    from pathlib import Path
+
+    from throughline.ui import assets
+
+    folder = Path(assets.__file__).resolve().parents[1] / "resources"
+    monkeypatch.setattr(resources, "files", lambda _package: MultiplexedPath(folder))
+    assert assets._resource("fonts", "Inter-Regular.ttf")[:4] in {b"\x00\x01\x00\x00", b"OTTO"}
+    assert assets.icon_names()

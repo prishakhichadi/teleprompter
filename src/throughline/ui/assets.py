@@ -36,7 +36,12 @@ _FONT_FILES: Final = (
 
 
 def _resource(*parts: str) -> bytes:
-    return (resources.files("throughline.resources").joinpath(*parts)).read_bytes()
+    # One part at a time: the packaged app's resource paths take a single part
+    # per joinpath on Python 3.11, and joining two at once crashed it on launch.
+    path = resources.files("throughline.resources")
+    for part in parts:
+        path = path.joinpath(part)
+    return path.read_bytes()
 
 
 def load_fonts() -> bool:
