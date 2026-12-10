@@ -456,3 +456,20 @@ def test_page_header_puts_buttons_under_a_narrow_title(qtbot) -> None:
     header.resize(600, 200)
     qtbot.waitUntil(lambda: header.stacked)
     assert header.action_bar.y() > header.title.y()
+
+
+def test_overlay_preview_draws_the_real_overlay(qtbot) -> None:
+    """The preview used to be a hand-painted copy that drifted from the overlay."""
+    from throughline.ui.settings_dialog import OverlayPreview
+
+    preview = OverlayPreview()
+    qtbot.addWidget(preview)
+    preview.set_values(opacity=0.9, text_scale=1.0, compact=False)
+    normal = preview.overlay_image().toImage()
+    assert not preview._overlay.isVisible()
+    assert preview._overlay._current.text().startswith("Cities run up")
+    preview.set_values(opacity=0.9, text_scale=1.4, compact=False)
+    bigger = preview.overlay_image().toImage()
+    assert bigger != normal
+    preview.set_values(opacity=0.9, text_scale=1.0, compact=True)
+    assert preview.overlay_image().toImage() != normal

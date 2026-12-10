@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
+from PySide6.QtCore import QPointF, QRectF, QSize, QSizeF, Qt
+from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -27,18 +27,19 @@ from throughline.audio.capture import list_input_devices
 from throughline.errors import AudioDeviceError, ProviderError
 from throughline.models.registry import SPEECH_MODELS
 from throughline.settings.model import Sensitivity, Settings, SummaryProvider
-from throughline.ui.assets import display_font, ui_font
+from throughline.ui.assets import display_font
 from throughline.ui.components import label
 from throughline.ui.kit.buttons import Button
 from throughline.ui.kit.controls import LabeledSlider, Toggle
 from throughline.ui.kit.feedback import Dialog
 from throughline.ui.kit.inputs import SearchField, Select, ShortcutEdit
 from throughline.ui.kit.surfaces import Card, EmptyState, divider
-from throughline.ui.overlay import card_alpha
+from throughline.ui.overlay import OverlayOptions, OverlayWindow
+from throughline.ui.overlay_model import Indicator, OverlayState
 from throughline.ui.shell import NavItem
 from throughline.ui.theme import current, manager
 from throughline.ui.thumbs import paint_slide
-from throughline.ui.tokens import OVERLAY, RADIUS, SPACE, TYPE, ThemeMode
+from throughline.ui.tokens import SPACE, TYPE, ThemeMode
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QPaintEvent
@@ -169,8 +170,28 @@ class SettingsSection(QWidget):
         return visible
 
 
+PREVIEW_STATE: Final = OverlayState(
+    indicator=Indicator.LISTENING,
+    slide_number=2,
+    slide_count=5,
+    current="Cities run up to seven degrees hotter than the countryside around them.",
+    upcoming="Dark surfaces like asphalt soak up sunlight all day and release it at night.",
+    point_number=6,
+    point_count=18,
+    transcript="so cities can run up to seven degrees hotter than",
+)
+"""What the preview's overlay shows: a sample point mid-talk."""
+
+PREVIEW_OVERLAY_SIZE: Final = QSize(640, 240)
+"""The size a new overlay opens at."""
+
+
 class OverlayPreview(QWidget):
-    """A miniature of the overlay over a slide, redrawn as overlay settings change."""
+    """The real overlay, drawn small over a sample slide, redrawn as settings change.
+
+    It renders an ``OverlayWindow`` that is never shown, so the preview can't drift
+    from what presenters will see.
+    """
 
     def __init__(self) -> None:
         super().__init__()
@@ -180,19 +201,43 @@ class OverlayPreview(QWidget):
         self.setMinimumHeight(220)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("Overlay preview")
-        manager().changed.connect(self.update)
+        self._overlay = OverlayWindow(OverlayOptions(reduced_motion=True))
+        self._overlay.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        self._overlay.resize(PREVIEW_OVERLAY_SIZE)
+        self._overlay.set_state(PREVIEW_STATE, 0.0)
+        self._shot: QPixmap | None = None
+        self.destroyed.connect(self._overlay.deleteLater)
+        manager().changed.connect(self._refresh)
 
     def set_values(self, *, opacity: float, text_scale: float, compact: bool) -> None:
         self.opacity, self.text_scale, self.compact = opacity, text_scale, compact
-        self.update()
+        self._overlay.set_options(
+            OverlayOptions(
+                opacity=opacity, text_scale=text_scale, compact=compact, reduced_motion=True
+            )
+        )
+        self._refresh()
+
+    def overlay_image(self) -> QPixmap:
+        """The overlay as presenters will see it at its default size."""
+        if self._shot is None:
+            layout = self._overlay.layout()
+            if layout is not None:
+                layout.activate()
+            self._shot = self._overlay.grab()
+        return self._shot
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
         return QSize(560, 220)
 
+    def _refresh(self) -> None:
+        self._shot = None
+        self.update()
+
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt override
-        p = current()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         stage = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         paint_slide(
             painter,
@@ -200,79 +245,20 @@ class OverlayPreview(QWidget):
             title="The urban heat island",
             lines=4,
             tint="#7FA7E0",
-            p=p,
+            p=current(),
             dark=manager().mode is ThemeMode.DARK,
             title_px=22,
         )
-        scale = 0.62 * self.text_scale
-        width = min(stage.width() - 48, 420.0)
-        current_font = ui_font(round(OVERLAY_CURRENT_PX * scale), QFont.Weight.DemiBold)
-        next_font = ui_font(max(9, round(OVERLAY_NEXT_PX * scale)))
-        current_text = "Cities run up to seven degrees hotter than the countryside"
-        cm = QFontMetricsF(current_font)
-        text_w = width - 40
-        current_h = cm.boundingRect(
-            QRectF(0, 0, text_w, 400), Qt.TextFlag.TextWordWrap, current_text
-        ).height()
-        height = 16 + 14 + 8 + current_h + 16 + (0 if self.compact else 30)
-        card = QRectF(stage.right() - width - 20, stage.bottom() - height - 18, width, height)
-        x, y = self._paint_chrome(painter, card)
-        y += 14 + 8
-        painter.setFont(current_font)
-        painter.setPen(QColor(OVERLAY.text))
-        painter.drawText(
-            QRectF(x, y, text_w, current_h + 4), Qt.TextFlag.TextWordWrap, current_text
+        shot = self.overlay_image()
+        size = QSizeF(shot.deviceIndependentSize())
+        # Overlay and slide shrink together, as if this were a small screen.
+        scale = min(
+            0.62, (stage.width() - 32) / size.width(), (stage.height() - 16) / size.height()
         )
-        y += current_h + 8
-        if not self.compact:
-            painter.setFont(next_font)
-            painter.setPen(QColor(OVERLAY.text_secondary))
-            painter.drawText(
-                QRectF(x, y, text_w, 24),
-                Qt.AlignmentFlag.AlignLeft,
-                "Next: Dark surfaces soak up sunlight all day",
-            )
-
-    def _paint_chrome(self, painter: QPainter, card: QRectF) -> tuple[float, float]:
-        """Shadow, translucent card, listening dot, slide label and progress segments."""
-        shadow = QColor(0, 0, 0, 60)
-        painter.setPen(Qt.PenStyle.NoPen)
-        for spread in (6, 3):
-            shadow.setAlpha(18 if spread == 6 else 30)
-            painter.setBrush(shadow)
-            painter.drawRoundedRect(
-                card.adjusted(-spread / 2, 0, spread / 2, spread), RADIUS.xl, RADIUS.xl
-            )
-        fill = QColor(OVERLAY.card)
-        fill.setAlphaF(card_alpha(self.opacity))
-        painter.setBrush(fill)
-        painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
-        painter.drawRoundedRect(card, RADIUS.xl, RADIUS.xl)
-        x = card.left() + 20
-        y = card.top() + 16
-        painter.setPen(Qt.PenStyle.NoPen)
-        glow = QColor(OVERLAY.accent)
-        glow.setAlphaF(0.25)
-        painter.setBrush(glow)
-        painter.drawEllipse(QPointF(x + 4, y + 6), 6, 6)
-        painter.setBrush(QColor(OVERLAY.accent))
-        painter.drawEllipse(QPointF(x + 4, y + 6), 3, 3)
-        painter.setFont(ui_font(11, QFont.Weight.Medium))
-        painter.setPen(QColor(OVERLAY.text_muted))
-        painter.drawText(QPointF(x + 16, y + 10), "Slide 2 of 5")
-        segments = 5
-        seg_w = 14.0
-        for i in range(segments):
-            color = QColor(OVERLAY.accent if i < 2 else OVERLAY.track)
-            painter.setBrush(color)
-            painter.setPen(Qt.PenStyle.NoPen)
-            sx = card.right() - 20 - (segments - i) * (seg_w + 4) + 4
-            painter.drawRoundedRect(QRectF(sx, y + 4, seg_w, 3), 1.5, 1.5)
-        return x, y
-
-
-OVERLAY_CURRENT_PX: Final = TYPE.overlay_current
-OVERLAY_NEXT_PX: Final = TYPE.overlay_next
+        target = QRectF(0, 0, size.width() * scale, size.height() * scale)
+        target.moveCenter(QPointF(stage.center().x(), 0))
+        target.moveTop(stage.top() + 6)
+        painter.drawPixmap(target, shot, QRectF(shot.rect()))
 
 
 class SettingsDialog(QDialog):
