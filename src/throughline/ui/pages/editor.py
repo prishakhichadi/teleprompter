@@ -28,7 +28,7 @@ from throughline.ui.kit.buttons import Button
 from throughline.ui.kit.controls import SegmentedControl
 from throughline.ui.kit.feedback import Dialog
 from throughline.ui.kit.inputs import TextArea
-from throughline.ui.kit.surfaces import EmptyState, StatusBadge
+from throughline.ui.kit.surfaces import EmptyState, StatusBadge, divider
 from throughline.ui.motion import Tween, animate_property, reduced_motion
 from throughline.ui.shell import PageHeader
 from throughline.ui.theme import current, manager
@@ -292,8 +292,7 @@ class EditorPage(QWidget):
         toolbar.addWidget(self.start)
         top_layout.addLayout(toolbar)
         outer.addWidget(top)
-        rule = QFrame()
-        rule.setProperty("role", "divider")
+        rule = divider()
         outer.addWidget(rule)
 
         body = QHBoxLayout()
@@ -301,9 +300,8 @@ class EditorPage(QWidget):
         body.setSpacing(0)
         self.rail = _Rail()
         body.addWidget(self.rail)
-        divider = QFrame()
-        divider.setProperty("role", "vdivider")
-        body.addWidget(divider)
+        rail_rule = divider(vertical=True)
+        body.addWidget(rail_rule)
         self.script_scroll = QScrollArea()
         self.script_scroll.setWidgetResizable(True)
         self.script_scroll.setFrameShape(QFrame.Shape.NoFrame)
