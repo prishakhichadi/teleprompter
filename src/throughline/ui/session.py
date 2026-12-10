@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject, QRect, QTimer, Signal
 
 from throughline.audio.capture import MicrophoneSource, list_input_devices
 from throughline.domain.analytics import build_report
-from throughline.domain.events import Event, SessionEnded, SlideChangeSource
+from throughline.domain.events import AudioLevel, Event, SessionEnded, SlideChangeSource
 from throughline.errors import AudioDeviceError, ThroughlineError
 from throughline.services.event_bus import EventBus
 from throughline.services.factory import PipelineBuilder, create_engine
@@ -291,6 +291,12 @@ class SessionController(QObject):
         self._finish()
 
     def _on_event(self, event: Event) -> None:
+        if isinstance(event, AudioLevel):
+            # Levels arrive many times a second and never change the overlay's text.
+            if self._overlay is not None:
+                self._overlay.set_level(event.rms)
+            self.engine_event.emit(event)
+            return
         self._state = reduce(self._state, event, self._deck)
         if self._overlay is not None:
             self._overlay.set_state(self._state, event.at)

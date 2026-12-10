@@ -33,6 +33,7 @@ from throughline.ui.kit.controls import LabeledSlider, Toggle
 from throughline.ui.kit.feedback import Dialog
 from throughline.ui.kit.inputs import SearchField, Select, ShortcutEdit
 from throughline.ui.kit.surfaces import Card, EmptyState, divider
+from throughline.ui.overlay import card_alpha
 from throughline.ui.shell import NavItem
 from throughline.ui.theme import current, manager
 from throughline.ui.thumbs import paint_slide
@@ -231,7 +232,7 @@ class OverlayPreview(QWidget):
                 card.adjusted(-spread / 2, 0, spread / 2, spread), RADIUS.xl, RADIUS.xl
             )
         fill = QColor(OVERLAY.card)
-        fill.setAlphaF(self.opacity)
+        fill.setAlphaF(card_alpha(self.opacity))
         painter.setBrush(fill)
         painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
         painter.drawRoundedRect(card, RADIUS.xl, RADIUS.xl)

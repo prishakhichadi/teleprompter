@@ -32,9 +32,27 @@ def test_overlay_renders_state(qtbot) -> None:
     qtbot.addWidget(overlay)
     overlay.set_state(_state(), 0.0)
     assert overlay._current.text() == "Trees cool the streets around them."
-    assert overlay._next.text().startswith("Next:")
+    assert overlay._next.text() == "Next  ·  They cost three hundred dollars."
     assert overlay._missed_pill.text() == "1 to revisit"
-    assert "Cities are hotter" in overlay._details.text()
+    assert overlay._missed_pill.items()[0].text == "Cities are hotter"
+    assert overlay._progress.segments() == 5
+    overlay.set_state(_state(transcript="and trees cool the streets"), 0.0)
+    assert "trees cool the streets" in overlay._details.text()
+
+
+def test_overlay_missed_pill_lists_points_on_hover(qtbot) -> None:
+    overlay = OverlayWindow(OverlayOptions())
+    qtbot.addWidget(overlay)
+    overlay.show()
+    overlay.set_state(_state(), 0.0)
+    overlay._missed_pill.show_popup()
+    popup = overlay._missed_pill.popup()
+    assert popup is not None
+    assert popup.isVisible()
+    texts = [w.text() for w in popup.findChildren(type(overlay._status))]
+    assert any("Cities are hotter" in t for t in texts)
+    overlay.hide()
+    assert not popup.isVisible()
 
 
 def test_overlay_compact_and_live_hide_details(qtbot) -> None:
@@ -66,7 +84,8 @@ def test_overlay_options_and_navigation(qtbot) -> None:
     overlay.set_options(
         OverlayOptions(opacity=0.5, click_through=True, privacy_label="Cloud summary on")
     )
-    assert overlay.windowOpacity() == pytest.approx(0.5, abs=0.01)
+    assert overlay.card_opacity() == pytest.approx(0.75)  # half way above the floor
+    assert overlay.windowOpacity() == pytest.approx(1.0)  # text stays crisp
     assert overlay.windowFlags() & Qt.WindowType.WindowTransparentForInput
     assert overlay._privacy.text() == "Cloud summary on"
     with qtbot.waitSignal(overlay.navigate) as blocker:
