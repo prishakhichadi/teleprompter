@@ -263,3 +263,34 @@ def test_live_page_reflects_state_and_hotkeys(qtbot) -> None:
     assert preparing.retry.isVisibleTo(preparing)
     preparing.show_loading("Loading")
     assert not preparing.retry.isVisibleTo(preparing)
+
+
+def test_report_page_shows_headline_charts_and_jumps(qtbot) -> None:
+    from dataclasses import replace
+
+    from tests.ui.demo import demo_history_reports, demo_report
+    from throughline.services.history import HistoryEntry
+    from throughline.ui.pages.report import ReportPage, headline
+
+    report = demo_report()
+    history = [
+        HistoryEntry(f"s{i}", started, r.deck_title, mode, 400, r.coverage_ratio, 140, 1.0, 0)
+        for i, (started, mode, r) in enumerate(demo_history_reports()[:3])
+    ]
+    page = ReportPage()
+    qtbot.addWidget(page)
+    page.show_report(report, history, mode="rehearsal", started="2026-12-08 20:40", animate=False)
+    assert page.headline.text() == "You covered 14 of 17 points."
+    assert "must-say" in page.subline.text()
+    assert page.ring.shown_value() == report.coverage_ratio
+    assert page.wpm.value.text() == "143 wpm"
+    assert len(page.coverage.rows()) == len(report.slides)
+    assert len(page.missed_rows()) == 3
+    assert page.trend_card.isVisibleTo(page)
+    with qtbot.waitSignal(page.jump_requested) as jumped:
+        page.missed_rows()[0].jump.click()
+    assert jumped.args == [1]
+    clean = replace(report, missed_must_say=(), missed_key=(), coverage_ratio=1.0)
+    assert "Every key point landed" in headline(clean)[1]
+    page.show_report(clean, history[:1], mode="live", animate=False)
+    assert not page.trend_card.isVisibleTo(page)

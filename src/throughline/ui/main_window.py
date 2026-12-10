@@ -13,8 +13,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QMainWindow,
-    QTextBrowser,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -33,14 +31,13 @@ from throughline.services.factory import load_deck
 from throughline.services.history import SessionHistory
 from throughline.settings.model import Mode
 from throughline.slides.importers import SUPPORTED_SUFFIXES
-from throughline.ui.components import button, hstack, label
 from throughline.ui.kit.feedback import ToastHost
 from throughline.ui.pages.editor import EditorPage
 from throughline.ui.pages.home import HomePage, file_exists
+from throughline.ui.pages.report import ReportPage
 from throughline.ui.pages.session import LivePage, PreparingPage
 from throughline.ui.session import SessionController
 from throughline.ui.shell import AnimatedStack, Sidebar
-from throughline.ui.tokens import SPACE
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent
@@ -60,19 +57,6 @@ _FILE_FILTER: Final = (
 
 def sample_deck_path() -> Path:
     return Path(str(resources.files("throughline.resources") / "sample_deck.pptx"))
-
-
-def page(*widgets: QWidget, grow: QWidget | None = None, spacing: int = SPACE.lg) -> QWidget:
-    """A padded vertical page; ``grow`` takes the spare height, else it goes at the end."""
-    container = QWidget()
-    layout = QVBoxLayout(container)
-    layout.setContentsMargins(SPACE.xxl, SPACE.xxl, SPACE.xxl, SPACE.xl)
-    layout.setSpacing(spacing)
-    for widget in widgets:
-        layout.addWidget(widget, 1 if widget is grow else 0)
-    if grow is None:
-        layout.addStretch(1)
-    return container
 
 
 class MainWindow(QMainWindow):
@@ -388,20 +372,19 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ report
 
-    def _build_report(self) -> QWidget:
-        self._report_view = QTextBrowser()
-        self._report_view.setOpenExternalLinks(False)
-        self._report_view.setAccessibleName("Session report")
-        actions = hstack(
-            button("Export Markdown…", self._export_markdown),
-            button("Export PDF…", self._export_pdf),
-            None,
-            button("Home", self._go_home),
-            button("Rehearse again", self.start_session, variant="primary"),
-        )
-        return page(
-            label("Your report", "title"), self._report_view, actions, grow=self._report_view
-        )
+    def _build_report(self) -> ReportPage:
+        report = ReportPage()
+        report.rehearse_requested.connect(self.start_session)
+        report.export_markdown_requested.connect(self._export_markdown)
+        report.export_pdf_requested.connect(self._export_pdf)
+        report.jump_requested.connect(self._jump_to_slide)
+        return report
+
+    def _jump_to_slide(self, slide_index: int) -> None:
+        if self._deck is None:
+            return
+        self._show_review()
+        self._review.scroll_to_slide(slide_index)
 
     def _on_prepare_failed_text(self, message: str, title: str = "Couldn't start") -> None:
         self._preparing.show_error(title, message)
@@ -413,7 +396,13 @@ class MainWindow(QMainWindow):
         self._drop_session()
         self._report = report
         history = SessionHistory(self._paths.history).entries(report.deck_title)
-        self._report_view.setHtml(to_html(report, history, cloud=self._settings.cloud_enabled))
+        self._report_page.show_report(
+            report,
+            history,
+            mode=self._settings.mode.value,
+            started=history[-1].started if history else "",
+            animate=not self._reduced_motion,
+        )
         self._show(self._report_page)
 
     def _export_markdown(self) -> None:
