@@ -179,6 +179,27 @@ Still open (plausible, not confirmed):
   `claude-haiku-5-5`.
 - Startup time on low-end Windows laptops, where the 5 s target has the least headroom.
 
+## Rehearsal findings
+
+A real three-minute rehearsal of a three-slide PDF lecture deck (bullets,
+no speaker notes) on macOS turned up five problems, now fixed:
+
+- Starting a session crashed the app on macOS (pynput read the keyboard
+  layout off the main thread). Decision 34.
+- Arriving part-way down a slide reported every point above as missed.
+- Without the Accessibility permission, hotkeys silently did nothing; the Live
+  page now says where to turn it on.
+- PDF arrow bullets ("➢") leaked into the deck title and missed points.
+- One- and two-word headings counted as key points.
+
+Seen but not fixed:
+
+- pypdf often extracts a page's real title last, so a PDF slide's "title" can
+  be its first bullet. Picking the line in the largest font would fix it.
+- Four-word headings like "Integration of the shadow" still score as key.
+- The embedding model loads on the first spoken phrase, which delays that
+  first match by about a second; it could be warmed when a session starts.
+
 ## UI follow-ups
 
 Found by the design review and deliberately left for later:
