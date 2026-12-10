@@ -409,7 +409,7 @@ class Onboarding(QDialog):
     def _build_calibration(self) -> QWidget:
         passage = "\n".join(PASSAGE)
         self._calibration_text = QLabel(passage)
-        self._calibration_text.setFont(display_font(TYPE.title + 2))
+        self._calibration_text.setFont(ui_font(TYPE.title, QFont.Weight.Medium))
         self._calibration_text.setWordWrap(True)
         self._calibration_text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self._calibration_text.setContentsMargins(0, 0, 0, round(TYPE.title * (LINE.script - 1)))

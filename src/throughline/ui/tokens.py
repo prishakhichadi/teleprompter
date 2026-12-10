@@ -121,7 +121,8 @@ OVERLAY: Final = OverlayPalette()
 
 @dataclass(frozen=True, slots=True)
 class TypeScale:
-    """Logical pixel sizes. Inter for everything but ``display*`` (Instrument Serif)."""
+    """Logical pixel sizes. Inter throughout (Bold, set tight, for ``display*``); ``micro``
+    labels use the system monospace."""
 
     micro: int = 11
     """Uppercase section labels, tracked out."""
@@ -154,7 +155,7 @@ class Tracking:
     display: float = -0.6
     title: float = -0.4
     heading: float = -0.2
-    micro: float = 0.7
+    micro: float = 0.9
 
 
 @dataclass(frozen=True, slots=True)

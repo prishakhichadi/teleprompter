@@ -1,7 +1,8 @@
 """Bundled fonts and icons.
 
-Fonts: *Inter* (interface) and *Instrument Serif* (display), both under the SIL Open
-Font License. Icons: *Lucide* (ISC), drawn at one stroke weight and tinted from the
+Fonts: *Inter* for everything set in a proportional face (SIL Open Font License),
+and the system's own monospace for small labels and figures, so none is bundled.
+Icons: *Lucide* (ISC), drawn at one stroke weight and tinted from the
 design tokens at render time. Licences sit next to the files in ``resources/``.
 """
 
@@ -19,7 +20,10 @@ from PySide6.QtSvg import QSvgRenderer
 logger = logging.getLogger(__name__)
 
 UI_FAMILY: Final = "Inter"
-DISPLAY_FAMILY: Final = "Instrument Serif"
+DISPLAY_TRACKING: Final = -0.035
+"""Display sizes are set tight, as a fraction of the size (-3.5 % of an em)."""
+MONO_TRACKING: Final = 0.08
+"""Monospaced labels are tracked out: 8 % of an em."""
 ICON_STROKE: Final = 1.75
 """One stroke weight for every icon (Lucide's default is 2, which reads heavy at 16 px)."""
 
@@ -28,8 +32,6 @@ _FONT_FILES: Final = (
     "Inter-Medium.ttf",
     "Inter-SemiBold.ttf",
     "Inter-Bold.ttf",
-    "InstrumentSerif-Regular.ttf",
-    "InstrumentSerif-Italic.ttf",
 )
 
 
@@ -63,10 +65,25 @@ def ui_font(px: int, weight: QFont.Weight = QFont.Weight.Normal, *, tabular: boo
     return font
 
 
-def display_font(px: int, *, italic: bool = False) -> QFont:
-    font = QFont(DISPLAY_FAMILY)
+def display_font(px: int) -> QFont:
+    """Headlines: Inter Bold, set tight so large sizes hold together."""
+    font = ui_font(px, QFont.Weight.Bold)
+    font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, round(px * DISPLAY_TRACKING, 2))
+    return font
+
+
+@cache
+def _mono_family() -> str:
+    return QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
+
+
+def mono_font(px: int, weight: QFont.Weight = QFont.Weight.Medium) -> QFont:
+    """Small uppercase labels, counters and figures: the system monospace, tracked out."""
+    font = QFont(_mono_family())
     font.setPixelSize(px)
-    font.setItalic(italic)
+    font.setWeight(weight)
+    font.setStyleHint(QFont.StyleHint.Monospace)
+    font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, round(px * MONO_TRACKING, 2))
     return font
 
 

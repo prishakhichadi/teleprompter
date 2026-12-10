@@ -11,7 +11,7 @@ from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from throughline.ui.assets import ui_font
+from throughline.ui.assets import mono_font, ui_font
 from throughline.ui.charts import Ring, coverage_tone
 from throughline.ui.components import label
 from throughline.ui.kit.buttons import Button
@@ -407,8 +407,8 @@ def _session_row(entry: HistoryEntry) -> ListRow:
     layout = QHBoxLayout(trailing)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(SPACE.lg)
-    pace = QLabel(f"{entry.average_wpm:.0f} wpm")
-    pace.setFont(ui_font(TYPE.small, tabular=True))
+    pace = QLabel(f"{entry.average_wpm:.0f} WPM")
+    pace.setFont(mono_font(TYPE.caption))
     pace.setProperty("tone", "secondary")
     coverage = QLabel(f"{entry.coverage_ratio:.0%}")
     coverage.setFont(ui_font(TYPE.body, QFont.Weight.DemiBold, tabular=True))

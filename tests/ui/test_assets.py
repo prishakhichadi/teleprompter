@@ -1,13 +1,14 @@
 import pytest
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QFontDatabase, QFontInfo
 
 from throughline.ui.assets import (
-    DISPLAY_FAMILY,
     UI_FAMILY,
+    display_font,
     icon,
     icon_names,
     icon_pixmap,
     load_fonts,
+    mono_font,
     ui_font,
 )
 
@@ -18,7 +19,16 @@ def test_bundled_fonts_register(qapp) -> None:
     assert load_fonts()
     families = QFontDatabase.families()
     assert UI_FAMILY in families
-    assert DISPLAY_FAMILY in families
+
+
+def test_display_is_tight_inter_and_labels_are_monospace(qapp) -> None:
+    display = display_font(40)
+    assert (display.family(), display.weight()) == (UI_FAMILY, display.Weight.Bold)
+    assert display.letterSpacing() < 0
+    label = mono_font(11)
+    assert label.pixelSize() == 11
+    assert label.letterSpacing() > 0
+    assert QFontInfo(label).fixedPitch()
 
 
 def test_tabular_figures_feature(qapp) -> None:

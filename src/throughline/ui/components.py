@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from throughline.ui.assets import display_font, ui_font
+from throughline.ui.assets import display_font, mono_font, ui_font
 from throughline.ui.tokens import TRACK, TYPE
 
 _ROLE_TONES: Final = {"secondary": "secondary", "muted": "muted", "caption": "muted"}
@@ -22,9 +22,9 @@ def role_font(role: str) -> QFont:
     """The font for a text role. Fonts live in code, never in the stylesheet."""
     weight = QFont.Weight
     if role == "display":
-        font = display_font(TYPE.display)
-        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, TRACK.display)
-        return font
+        return display_font(TYPE.display)
+    if role == "micro":
+        return mono_font(TYPE.micro)
     sizes: dict[str, tuple[int, QFont.Weight, float]] = {
         "title": (TYPE.title, weight.DemiBold, TRACK.title),
         "heading": (TYPE.heading, weight.DemiBold, TRACK.heading),
@@ -35,7 +35,6 @@ def role_font(role: str) -> QFont:
         "secondary": (TYPE.body, weight.Normal, 0.0),
         "muted": (TYPE.body, weight.Normal, 0.0),
         "caption": (TYPE.caption, weight.Normal, 0.0),
-        "micro": (TYPE.micro, weight.DemiBold, TRACK.micro),
     }
     px, w, tracking = sizes.get(role, sizes["body"])
     font = ui_font(px, w)
