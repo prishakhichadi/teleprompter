@@ -26,6 +26,9 @@ class HistoryEntry:
     average_wpm: float
     fillers_per_minute: float
     missed_key: int
+    deck_path: str = ""
+    """Where the deck was opened from, so the home screen can reopen it."""
+    slide_count: int = 0
 
 
 class SessionHistory:
@@ -34,7 +37,15 @@ class SessionHistory:
     def __init__(self, directory: Path) -> None:
         self._directory = directory
 
-    def save(self, session_id: str, started: str, mode: str, report: SessionReport) -> Path:
+    def save(
+        self,
+        session_id: str,
+        started: str,
+        mode: str,
+        report: SessionReport,
+        *,
+        deck_path: str = "",
+    ) -> Path:
         self._directory.mkdir(parents=True, exist_ok=True)
         entry = HistoryEntry(
             session_id,
@@ -46,6 +57,8 @@ class SessionHistory:
             report.average_wpm,
             report.fillers_per_minute,
             len(report.missed_key),
+            deck_path,
+            len(report.slides),
         )
         payload = {"entry": asdict(entry), "report": _jsonable(asdict(report))}
         path = self._directory / f"{session_id}.json"

@@ -40,7 +40,7 @@ def test_markdown_and_html_reports(report) -> None:
 def test_history_round_trip_and_progress_table(tmp_path: Path, report) -> None:
     history = SessionHistory(tmp_path)
     history.save("a", "2026-12-01 10:00", "rehearsal", report)
-    history.save("b", "2026-12-02 10:00", "rehearsal", report)
+    history.save("b", "2026-12-02 10:00", "rehearsal", report, deck_path="/talks/t.pptx")
     (tmp_path / "broken.json").write_text("{", encoding="utf-8")
     entries = history.entries("T&T")
     assert [e.session_id for e in entries] == ["a", "b"]
@@ -48,7 +48,21 @@ def test_history_round_trip_and_progress_table(tmp_path: Path, report) -> None:
     assert "Your progress on this deck" in to_markdown(report, entries)
     saved = json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))
     assert saved["report"]["deck_title"] == "T&T"
+    assert entries[0].deck_path == ""
+    assert entries[1].deck_path == "/talks/t.pptx"
+    assert entries[1].slide_count == len(report.slides)
     assert history.clear() == 3
+
+
+def test_history_reads_entries_saved_before_deck_paths(tmp_path: Path, report) -> None:
+    history = SessionHistory(tmp_path)
+    path = history.save("old", "2026-11-01 10:00", "live", report)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    del payload["entry"]["deck_path"], payload["entry"]["slide_count"]
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    (entry,) = history.entries()
+    assert entry.deck_path == ""
+    assert entry.slide_count == 0
 
 
 def test_full_report_sections_render(report) -> None:

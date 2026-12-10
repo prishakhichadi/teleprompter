@@ -318,7 +318,11 @@ class SessionController(QObject):
 
         try:
             SessionHistory(self._paths.history).save(
-                session_id, self._started_wall, self._settings.mode.value, report
+                session_id,
+                self._started_wall,
+                self._settings.mode.value,
+                report,
+                deck_path=str(self._deck.source_path or ""),
             )
         except OSError:
             logger.exception("Could not save session history")
