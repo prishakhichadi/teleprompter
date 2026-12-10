@@ -342,7 +342,13 @@ class EmptyState(QWidget):
         self.body = label(body, "secondary", wrap=True)
         self.body.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.body.setMaximumWidth(440)
-        layout.addWidget(self.body, 0, Qt.AlignmentFlag.AlignHCenter)
+        # An alignment flag would pin the label to its one-line size hint and clip
+        # wrapped text, so centre it with stretches instead.
+        body_row = QHBoxLayout()
+        body_row.addStretch(1)
+        body_row.addWidget(self.body, 100)
+        body_row.addStretch(1)
+        layout.addLayout(body_row)
         if actions:
             row = QHBoxLayout()
             row.setSpacing(SPACE.sm)
