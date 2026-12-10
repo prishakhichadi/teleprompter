@@ -231,7 +231,9 @@ class FitLabel(QLabel):
         return QSize(self._max_px * 10, self._max_px * 2)
 
     def _fit(self) -> None:
-        width, height = max(self.width(), 1), max(self.height(), 1)
+        # A little slack, because QLabel lays text out slightly taller than the
+        # metrics say and the last line's descenders would otherwise be clipped.
+        width, height = max(self.width(), 1), max(self.height() - 6, 1)
         font = self.font()
         size = self._max_px
         while size > self._min_px:
