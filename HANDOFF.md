@@ -12,7 +12,8 @@ embeddings and a windowed tracker. The window opens in about 1 s (was 9–12 s).
 The worst measured delay from the end of a phrase to the overlay update is
 1.09 s (was 4.4 s). Alert precision on the labelled set is about 94 % (was
 about 8 %). The work includes onboarding, an overlay, slide sync, ghost
-summaries, reports with history, packaging, CI and docs. It has 181 tests;
+summaries, reports with history, packaging, CI and docs, and a full UI redesign
+on a design system (see below). It has 228 tests;
 core-logic coverage is 91 %.
 
 ## Phases
@@ -22,19 +23,53 @@ core-logic coverage is 91 %.
 | 0 Audit and plan | Done | [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md), [PLAN.md](PLAN.md), baseline measurements, STT and embedding benchmarks |
 | 1 Foundation | Done | src layout, uv, ruff, mypy `--strict`, pytest, pre-commit, CI on 3 OSes; domain / services / adapters / UI layering; typed events; engine on worker threads; eval harness with a regression gate |
 | 2 Core features | Done | Import .pptx (with notes), .pdf, .docx, .md, .txt; must-say marking; PowerPoint/Keynote sync, key following, hotkeys; ghost presenter (local + Ollama/OpenAI/Anthropic, keys in keychain); reports (coverage, must-say, WPM, fillers, pauses, timeline), Markdown/PDF export, history; rehearsal vs live |
-| 3 UI | Done | Design tokens with contrast tests; calm overlay (drag, resize, snap, opacity, click-through, compact, persisted, reduced motion); home, review, preparing, live and report screens; settings with privacy indicator; onboarding (mic meter, model download, calibration, sample deck) |
+| 3 UI | Done, then redesigned | Design tokens with contrast tests; calm overlay (drag, resize, snap, opacity, click-through, compact, persisted, reduced motion); home, review, preparing, live and report screens; settings with privacy indicator; onboarding (mic meter, model download, calibration, sample deck) |
 | 4 Ship | Prepared, not published | PyInstaller spec (built and self-tested on macOS arm64), draft-release workflow, update check, crash and usage consent; README, ARCHITECTURE, CONTRIBUTING, CHANGELOG, PRIVACY, MIT LICENSE, landing page, launch drafts |
 
 ## Screenshots
 
-All taken from the real app (offscreen renderer on macOS).
+All taken from the real app (offscreen renderer on macOS). Every screen and
+state, light and dark, is in [docs/design/after](docs/design/after/);
+regenerate them with `QT_QPA_PLATFORM=offscreen uv run python scripts/capture_screens.py`.
 
-| | |
+## UI redesign: before and after
+
+The second pass rebuilt the interface on a design system ("Stage light": warm
+neutrals, one teal accent, Instrument Serif headings, Inter for UI, Lucide
+icons). The audit is in [docs/design/CRITIQUE.md](docs/design/CRITIQUE.md),
+the direction in [docs/design/DIRECTION.md](docs/design/DIRECTION.md), and
+the full sets in [before](docs/design/before/) and [after](docs/design/after/).
+
+| Before | After |
 |---|---|
-| ![Overlay, rehearsal mode with ghost summary](docs/images/overlay-rehearsal.png) | ![Overlay, live mode](docs/images/overlay-live.png) |
-| ![Home](docs/images/home.png) | ![Deck review with must-say](docs/images/review.png) |
-| ![Onboarding](docs/images/onboarding.png) | ![Calibration](docs/images/calibration.png) |
-| ![Settings](docs/images/settings.png) | |
+| ![Home before](docs/design/before/home-history-light.png) | ![Home after](docs/design/after/home-light.png) |
+| ![Script before](docs/design/before/script-review-light.png) | ![Script after](docs/design/after/script-light.png) |
+| ![Report before](docs/design/before/report-light.png) | ![Report after](docs/design/after/report-light.png) |
+| ![Overlay before](docs/design/before/overlay-live.png) | ![Overlay after](docs/design/after/overlay-live-light.png) |
+| ![Onboarding before](docs/design/before/onboarding-2-microphone-dark.png) | ![Onboarding after](docs/design/after/onboarding-2-microphone-dark.png) |
+
+What changed:
+
+- **Shell:** a sidebar with page transitions and a command palette (Cmd/Ctrl+K),
+  plus shortcuts for open, start, settings and each page.
+- **Home:** deck cards with a cover and last score, recent rehearsals, a
+  first-run empty state.
+- **Script:** a slide rail beside each slide's points; a star marks must-say.
+- **Overlay:** a translucent card with a fixed layout that never jumps, a
+  breathing listening dot, slide progress segments and an amber "to revisit"
+  pill that lists missed points on hover. Small text is AA on the card.
+- **Report:** a headline score that counts up, coverage per slide with jump to
+  slide, pace and progress charts, filler words and tips.
+- **Settings:** one searchable page with a sentence under every option and an
+  overlay preview that updates instantly.
+- **Onboarding:** a step indicator, sliding pages, a live mic visualizer and a
+  check mark that draws itself in.
+- **Throughout:** the OS reduced-motion setting turns off every animation;
+  focus rings on every control; in-app dialogs and toasts replace system
+  message boxes; one consistent, calm voice in the copy.
+
+A fresh designer review of the after-shots found 15 issues; most are fixed and
+the rest are listed under "UI follow-ups" below (decision 33).
 
 ## Evaluation and benchmarks
 
@@ -127,6 +162,19 @@ Still open (plausible, not confirmed):
   formats follow the public docs; the Anthropic default model id is
   `claude-haiku-5-5`.
 - Startup time on low-end Windows laptops, where the 5 s target has the least headroom.
+
+## UI follow-ups
+
+Found by the design review and deliberately left for later:
+
+- Draw the real overlay widget, scaled, in the settings preview (today it is a
+  painted approximation that differs in small details).
+- Let report cards size to their content instead of pairing equal heights,
+  which leaves empty space under short cards.
+- Give the Live page the same page header as the other pages.
+- The command palette can still end its visible list on a group heading when
+  results scroll.
+- Onboarding's ghost "Back" button sits 16 px in from the content edge.
 
 ## Owner to-do
 

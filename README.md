@@ -14,6 +14,11 @@ turn on a cloud summary provider yourself.
 
 <!-- TODO(owner): replace with a short screen-recording GIF of a real rehearsal. -->
 
+| | |
+|---|---|
+| ![Your presentations, with scores from past rehearsals](docs/images/home.png) | ![The script, slide by slide, with must-say stars](docs/images/review.png) |
+| ![The report after a rehearsal: coverage, pace, fillers and progress](docs/images/report.png) | ![The command palette, opened with Cmd/Ctrl+K](docs/images/palette.png) |
+
 ## Quick start
 
 1. **Download** the installer for your OS from
@@ -46,9 +51,11 @@ uv run throughline
   transcript; Live shows only key and must-say points.
 - **Stays in step with your slides.** Reads the slide number from PowerPoint
   and Keynote, follows arrow and clicker keys, and has global hotkeys.
-- **Reports.** Per-slide coverage, missed must-say points, words per minute
-  over time, filler words, long pauses and a timeline, with progress across
-  rehearsals. Export to Markdown or PDF.
+- **Reports.** A headline score, coverage per slide (click one to open it),
+  missed points with a jump to their slide, a pace chart, filler words and
+  long pauses, with progress across rehearsals. Export to Markdown or PDF.
+- **Keyboard first.** Cmd/Ctrl+K opens a command palette for everything;
+  shortcut hints are shown on buttons. Light and dark themes follow your system.
 
 ## Privacy
 
