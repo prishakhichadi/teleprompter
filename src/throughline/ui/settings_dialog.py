@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Final
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import (
+    QComboBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -78,6 +79,9 @@ _HOTKEYS: Final = {
 }
 
 
+CONTROL_WIDTH: Final = 280
+
+
 class SettingRow(QWidget):
     """A setting's name and one-sentence description, with its control on the right.
 
@@ -104,6 +108,8 @@ class SettingRow(QWidget):
         if wide:
             layout.addWidget(control)
         else:
+            if isinstance(control, QComboBox | QLineEdit):
+                control.setFixedWidth(CONTROL_WIDTH)  # one column edge for every picker
             layout.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
         self.control = control
         control.setAccessibleName(control.accessibleName() or title)
@@ -123,12 +129,15 @@ class SettingsSection(QWidget):
         self.title_text = title
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(SPACE.md)
+        layout.setSpacing(SPACE.lg)
         heading = label(title, "title")
         heading.setFont(display_font(TYPE.title + 4))
-        layout.addWidget(heading)
         note = label(subtitle, "secondary", wrap=True)
-        layout.addWidget(note)
+        head = QVBoxLayout()
+        head.setSpacing(SPACE.xs)  # the subtitle belongs to its heading, not to the card
+        head.addWidget(heading)
+        head.addWidget(note)
+        layout.addLayout(head)
         self.extra = QVBoxLayout()
         self.extra.setSpacing(SPACE.md)
         layout.addLayout(self.extra)
@@ -326,6 +335,7 @@ class SettingsDialog(QDialog):
         self._column.addWidget(self.no_results)
         self._column.addStretch(1)
 
+        right.addWidget(divider())  # the save bar sits on its own edge, never mid-row
         right.addWidget(self._build_footer())
         root.addLayout(right, 1)
         self._nav["speech"].set_selected(True)
