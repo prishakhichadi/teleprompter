@@ -334,3 +334,22 @@ def test_report_page_shows_headline_charts_and_jumps(qtbot) -> None:
     assert "Every key point landed" in headline(clean)[1]
     page.show_report(clean, history[:1], mode="live", animate=False)
     assert not page.trend_card.isVisibleTo(page)
+
+
+def test_onboarding_steps_and_finish(qtbot, monkeypatch, tmp_path) -> None:
+    from throughline.paths import AppPaths
+    from throughline.ui import onboarding as module
+
+    monkeypatch.setattr(module, "list_input_devices", lambda: [])
+    monkeypatch.setattr(module.Onboarding, "_open_microphone", lambda self: None)
+    paths = AppPaths(tmp_path / "d", tmp_path / "c", tmp_path / "l")
+    wizard = module.Onboarding(Settings(), paths)
+    qtbot.addWidget(wizard)
+    assert wizard.steps.index() == 0
+    wizard._go(3)
+    assert wizard.steps.index() == 3
+    wizard._go(4)
+    assert wizard.steps.index() == 4
+    wizard._finish_with_sample()
+    assert wizard.wants_sample
+    assert wizard.result_settings().onboarding_complete
