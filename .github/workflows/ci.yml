@@ -36,13 +36,15 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libportaudio2 libegl1 libxkbcommon0 libgl1 libdbus-1-3 libfontconfig1
+          sudo apt-get install -y --no-install-recommends libportaudio2 libegl1 libxkbcommon0 libgl1 libdbus-1-3 libfontconfig1 xvfb
       - run: uv sync --locked
       - run: uv run ruff format --check src tests eval scripts
       - run: uv run ruff check src tests eval scripts
       - run: uv run mypy
       - name: Tests (core logic coverage must stay at or above 85 %)
+        # Global hotkeys (pynput) need an X server on Linux, so run under Xvfb there.
         run: >-
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }}
           uv run pytest -q -m "not models" --cov-report=term
           --cov=throughline.domain --cov=throughline.matching --cov=throughline.services
           --cov=throughline.settings --cov=throughline.slides --cov=throughline.summary
