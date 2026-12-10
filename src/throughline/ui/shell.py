@@ -422,9 +422,21 @@ class PageHeader(QWidget):
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)
-        # Beside the title, buttons left a narrow window's title a thin column
-        # that wrapped every word. Put them under it once they'd take over a third.
-        stacked = self.action_bar.sizeHint().width() > event.size().width() / 3
+        self._place_actions(event.size().width())
+
+    def _place_actions(self, width: int) -> None:
+        """Buttons beside the title, or under it when the title needs the room.
+
+        Beside it in a narrow window, the buttons left the title a thin column
+        that wrapped every word. They move under it once the room left beside them
+        is less than the title needs, up to 60 % of the width, so a title too long
+        for one line anyway doesn't push them down at every size.
+        """
+        if not self.action_bar.isVisibleTo(self) or width <= 0:
+            return
+        room = width - self.action_bar.sizeHint().width() - self._row.spacing()
+        wanted = min(self.title.sizeHint().width(), width * 0.6)
+        stacked = room < wanted
         if stacked != self._stacked:
             self._stacked = stacked
             self._row.setDirection(
@@ -437,6 +449,7 @@ class PageHeader(QWidget):
 
     def set_title(self, title: str) -> None:
         self.title.setText(title)
+        self._place_actions(self.width())
 
     def set_subtitle(self, subtitle: str) -> None:
         self.subtitle.setText(subtitle)

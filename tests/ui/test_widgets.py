@@ -453,9 +453,13 @@ def test_page_header_puts_buttons_under_a_narrow_title(qtbot) -> None:
     header.resize(1000, 120)
     header.show()
     qtbot.waitUntil(lambda: not header.stacked)
-    header.resize(600, 200)
+    header.resize(420, 200)
     qtbot.waitUntil(lambda: header.stacked)
     assert header.action_bar.y() > header.title.y()
+    # A short title leaves room beside it, as on the home page.
+    header.set_title("Presentations")
+    header.resize(950, 200)
+    qtbot.waitUntil(lambda: not header.stacked)
 
 
 def test_overlay_preview_draws_the_real_overlay(qtbot) -> None:
