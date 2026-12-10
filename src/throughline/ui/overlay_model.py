@@ -78,6 +78,9 @@ class OverlayState:
     ghost_points: frozenset[str] = field(default_factory=frozenset)
     transcript: str = ""
     message: str = ""
+    point_number: int = 0
+    """1-based position of the current point in the script; 0 before the first."""
+    point_count: int = 0
 
     @property
     def missed_count(self) -> int:
@@ -87,13 +90,18 @@ class OverlayState:
     def slide_label(self) -> str:
         return f"Slide {self.slide_number} of {self.slide_count}" if self.slide_count else ""
 
+    @property
+    def script_progress(self) -> float:
+        """How far through the script the speaker is, 0..1."""
+        return self.point_number / self.point_count if self.point_count else 0.0
+
     def ghost_visible(self, now: float) -> bool:
         return bool(self.ghost_lines) and now < self.ghost_until
 
 
 def initial_state(deck: Deck) -> OverlayState:
     first = deck.points[0].text if deck.points else ""
-    return OverlayState(slide_count=len(deck.slides), upcoming=first)
+    return OverlayState(slide_count=len(deck.slides), upcoming=first, point_count=len(deck.points))
 
 
 def reduce(state: OverlayState, event: Event, deck: Deck) -> OverlayState:  # noqa: PLR0911
@@ -140,12 +148,17 @@ def _on_position(state: OverlayState, event: PositionChanged, deck: Deck) -> Ove
         indicator = state.indicator  # an error clears once tracking moves on
     current = deck.point(event.point_id).text if event.point_id else state.current
     upcoming = deck.point(event.next_point_id).text if event.next_point_id else ""
+    number = state.point_number
+    if event.point_id:
+        number = next(i for i, p in enumerate(deck.points, 1) if p.id == event.point_id)
     return replace(
         state,
         indicator=indicator,
         current=current,
         upcoming=upcoming,
         slide_number=event.slide_index + 1,
+        point_number=number,
+        point_count=len(deck.points),
     )
 
 

@@ -25,6 +25,8 @@ def test_initial_state_shows_first_point_as_upcoming(deck) -> None:
     assert state.upcoming == deck.points[0].text
     assert state.slide_label == "Slide 1 of 2"
     assert state.indicator is Indicator.PREPARING
+    assert state.script_progress == 0.0
+    assert state.point_count == len(deck.points)
 
 
 def test_position_updates_current_next_and_indicator(deck) -> None:
@@ -35,11 +37,14 @@ def test_position_updates_current_next_and_indicator(deck) -> None:
     )
     assert (state.current, state.upcoming) == (first.text, second.text)
     assert state.indicator is Indicator.LISTENING
+    assert state.point_number == 1
+    assert state.script_progress == 1 / len(deck.points)
     state = reduce(
         state, PositionChanged(2.0, None, 0, TrackingStatus.OFF_SCRIPT, 0.1, second.id), deck
     )
     assert state.current == first.text
     assert state.indicator is Indicator.OFF_SCRIPT
+    assert state.point_number == 1  # off-script keeps the last known place
 
 
 def test_paused_indicator_survives_position_updates(deck) -> None:
