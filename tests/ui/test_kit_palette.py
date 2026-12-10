@@ -45,3 +45,30 @@ def test_palette_shows_an_empty_state(qtbot) -> None:
     palette.search.setText("qqqq")
     assert palette.results() == []
     assert palette.empty.isVisibleTo(palette)
+
+
+def test_moving_the_selection_keeps_it_and_its_heading_in_view(qtbot) -> None:
+    """Arrow keys used to move the selection out of sight, and a scrolled list
+    could end on a group heading with its rows cut off below."""
+    commands = [
+        Command(f"{group} command {i}", lambda: None, group=group)
+        for group in ("Start", "Script", "Go to", "Help")
+        for i in range(4)
+    ]
+    palette = CommandPalette(None, commands)
+    qtbot.addWidget(palette)
+    palette.show()
+    qtbot.waitExposed(palette)
+    viewport = palette._scroll.viewport()
+
+    def visible(widget) -> bool:  # type: ignore[no-untyped-def]
+        top = widget.mapTo(viewport, widget.rect().topLeft()).y()
+        return top >= 0 and top + widget.height() <= viewport.height()
+
+    for step in range(len(commands) * 2):
+        row = palette._rows[palette._index]
+        assert visible(row), f"row {palette._index} out of view after {step} moves"
+        heading = palette._heading_for(row)
+        if heading is not None:
+            assert visible(heading)
+        qtbot.keyClick(palette.search, Qt.Key.Key_Down if step < len(commands) else Qt.Key.Key_Up)

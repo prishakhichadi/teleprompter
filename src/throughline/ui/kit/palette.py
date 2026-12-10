@@ -170,6 +170,7 @@ class CommandPalette(QDialog):
         self.setAccessibleName("Command palette")
         self._commands = list(commands)
         self._rows: list[_Row] = []
+        self._headings: dict[int, QLabel] = {}  # first row of a group -> its heading
         self._index = 0
         self._scrim: _Scrim | None = None
         self.chosen: Command | None = None
@@ -235,6 +236,7 @@ class CommandPalette(QDialog):
         while self._list.count():
             self._list.takeAt(0)
         self._rows = []
+        self._headings = {}
         ranked = rank(query, self._commands)
         group = None
         for command in ranked:
@@ -244,6 +246,7 @@ class CommandPalette(QDialog):
                 heading.setProperty("tone", "muted")
                 heading.setContentsMargins(SPACE.md, SPACE.sm, 0, SPACE.xs)
                 self._list.addWidget(heading)
+                self._headings[len(self._rows)] = heading
             row = _Row(command)
             row.clicked.connect(lambda r=row: self._choose(r))
             self._rows.append(row)
@@ -280,6 +283,25 @@ class CommandPalette(QDialog):
         self._index = index % len(self._rows)
         for i, row in enumerate(self._rows):
             row.set_selected(i == self._index)
+        self._reveal(self._rows[self._index])
+
+    def _heading_for(self, row: _Row) -> QLabel | None:
+        """The group heading above ``row`` when it is the first row of its group."""
+        return self._headings.get(self._rows.index(row))
+
+    def _reveal(self, row: _Row) -> None:
+        """Scroll just enough to show the selected row, and its heading with the
+        first row of a group, so the list never ends on a heading cut from its rows."""
+        self._list.activate()
+        heading = self._heading_for(row)
+        top = (heading or row).y()
+        bottom = row.y() + row.height()
+        bar = self._scroll.verticalScrollBar()
+        visible = self._scroll.viewport().height()
+        if top < bar.value():
+            bar.setValue(top)
+        elif bottom > bar.value() + visible:
+            bar.setValue(bottom - visible)
 
     def eventFilter(self, watched: object, event: object) -> bool:  # noqa: N802 - Qt override
         if (
