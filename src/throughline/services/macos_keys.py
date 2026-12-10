@@ -28,8 +28,15 @@ def prepare_keyboard_listeners() -> bool:
     Returns False when it's unsafe to start one: then the listener would make
     the very call that crashes. Elsewhere than macOS there's nothing to do.
     """
-    if sys.platform != "darwin":
+    # Both outcomes are branches of the platform check: mypy skips whichever
+    # doesn't apply, where code after an early return would be "unreachable".
+    if sys.platform == "darwin":
+        return _prepare_on_macos()
+    else:  # noqa: RET505 - a branch per platform, see above
         return True
+
+
+def _prepare_on_macos() -> bool:
     if threading.current_thread() is not threading.main_thread():
         logger.error("Keyboard listeners must be prepared on the main thread")
         return False
@@ -70,8 +77,13 @@ def keyboard_access_allowed() -> bool:
 
     pynput then starts but never hears a key, and only says so in the log.
     """
-    if sys.platform != "darwin":
+    if sys.platform == "darwin":
+        return _accessibility_trusted()
+    else:  # noqa: RET505 - a branch per platform, see above
         return True
+
+
+def _accessibility_trusted() -> bool:
     try:
         services: Any = importlib.import_module("HIServices")
         return bool(services.AXIsProcessTrusted())
