@@ -174,3 +174,21 @@ def test_global_hotkeys_report_unavailable_backend(monkeypatch) -> None:
 
 def test_issue_url_stays_short_for_long_reports() -> None:
     assert len(issue_url("x" * 5000)) < 7000
+
+
+def test_global_hotkeys_without_a_display_backend(monkeypatch) -> None:
+    import builtins
+
+    from throughline.services.hotkeys import GlobalHotkeys
+
+    real_import = builtins.__import__
+
+    def no_pynput(name, *args, **kwargs):  # type: ignore[no-untyped-def]
+        if name.startswith("pynput"):
+            raise ImportError("this platform is not supported")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_pynput)
+    hotkeys = GlobalHotkeys(HotkeySettings(), _actions())
+    assert not hotkeys.start()
+    assert hotkeys.error == "Global hotkeys aren't available on this system."

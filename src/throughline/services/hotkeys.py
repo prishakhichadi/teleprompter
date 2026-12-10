@@ -52,10 +52,16 @@ class GlobalHotkeys:
     def start(self) -> bool:
         try:
             from pynput import keyboard
-
+        except ImportError:
+            # pynput loads its backend on import: no X server (headless Linux, some
+            # Wayland sessions) fails here, which says nothing about the hotkeys.
+            self.error = "Global hotkeys aren't available on this system."
+            logger.warning(self.error, exc_info=True)
+            return False
+        try:
             self._listener = keyboard.GlobalHotKeys(self._bindings)
             self._listener.start()
-        except (ValueError, ImportError) as exc:
+        except ValueError as exc:
             self.error = f"A hotkey in Settings isn't valid: {exc}"
             logger.warning(self.error)
             return False
