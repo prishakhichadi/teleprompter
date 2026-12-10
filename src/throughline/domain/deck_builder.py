@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from typing import TYPE_CHECKING, Final
 
 from throughline.domain.importance import score_importance
@@ -89,9 +90,24 @@ def build_deck(
     return Deck(deck_title, tuple(slides), tuple(points), source_path)
 
 
+def _outline_headings(raw_bullets: tuple[str, ...]) -> set[str]:
+    """Lines that carry a bullet marker while the line after them does not.
+
+    Exported decks lose indentation but keep markers: in a lecture outline the
+    marked line heads the unmarked lines nested under it.
+    """
+    lines = [line for line in raw_bullets if strip_bullet(line)]
+    return {
+        strip_bullet(line)
+        for line, after in pairwise(lines)
+        if strip_bullet(line) != line.strip() and strip_bullet(after) == after.strip()
+    }
+
+
 def _points_for_slide(slide: Slide, spoken_text: str, source: PointSource) -> list[Point]:
     sentences = split_sentences(spoken_text)
     bullets = [strip_bullet(b) for b in slide.bullets if strip_bullet(b)]
+    headings = _outline_headings(slide.bullets)
     aliases: list[list[str]] = [[] for _ in sentences]
     orphan_bullets: list[str] = []
     for bullet in bullets:
@@ -121,7 +137,12 @@ def _points_for_slide(slide: Slide, spoken_text: str, source: PointSource) -> li
         importance = (
             UNSPOKEN_BULLET_IMPORTANCE
             if has_script
-            else score_importance(bullet, echoed_on_slide=True, title=slide.title)
+            else score_importance(
+                bullet,
+                echoed_on_slide=True,
+                title=slide.title,
+                heads_lines=bullet in headings,
+            )
         )
         points.append(
             Point(

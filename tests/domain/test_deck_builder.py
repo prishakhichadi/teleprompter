@@ -43,6 +43,26 @@ def test_bullets_only_slide_uses_bullets_as_points() -> None:
     assert all(p.tier is not Importance.LOW for p in deck if p.id != "s0.t")
 
 
+def test_a_marked_line_heading_unmarked_lines_is_a_heading() -> None:
+    """A lecture deck's outline: marked headings, unmarked lines nested under them."""
+    bullets = (
+        "➢ Images of the brain",
+        "Scans, sketches and models of the cortex",
+        "➢ Memory and sleep",
+        "Sleep moves the day into long-term storage",
+        "➢ Sleep protects memory",
+        "➢ Rest beats cramming",
+    )
+    deck = build_deck([Slide(0, "Sleep", bullets)])
+    tiers = {p.text: p.tier for p in deck}
+    assert tiers["Images of the brain"] is Importance.LOW
+    assert tiers["Memory and sleep"] is Importance.LOW
+    # Marked lines with marked siblings are statements, short or not.
+    assert tiers["Sleep protects memory"] is not Importance.LOW
+    assert tiers["Rest beats cramming"] is not Importance.LOW
+    assert tiers["Scans, sketches and models of the cortex"] is not Importance.LOW
+
+
 def test_title_anchors_the_start_of_its_slide() -> None:
     """Reading a slide's title used to match a line elsewhere, often far down."""
     deck = build_deck(

@@ -10,7 +10,8 @@ for. Signals, in order of strength:
 4. Concrete facts: numbers, percentages, money, units.
 5. Phatic phrases (greetings, thanks, "any questions?") are low importance.
 6. Section labels ("Integration", "Shadow becomes known through") are low
-   importance: they head the points below them, which carry the content.
+   importance: they head the points below them, which carry the content. A
+   line that heads nested lines in the slide's outline may be a little longer.
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ class ImportanceWeights:
     short_threshold_words: int = 3
     label_score: float = 0.25
     label_max_words: int = 2
+    heading_max_words: int = 4
 
 
 DEFAULT_WEIGHTS: Final = ImportanceWeights()
@@ -70,16 +72,21 @@ def score_importance(
     *,
     echoed_on_slide: bool,
     title: str = "",
+    heads_lines: bool = False,
     weights: ImportanceWeights = DEFAULT_WEIGHTS,
 ) -> float:
-    """Return an importance score in [0, 1] for one point."""
+    """Return an importance score in [0, 1] for one point.
+
+    ``heads_lines`` says the point is a slide line with lines nested under it.
+    """
     stripped = text.strip()
     if _PHATIC_PATTERNS.match(stripped):
         return weights.phatic_score
 
     has_fact = bool(_FACT_PATTERN.search(stripped))
     has_emphasis = any(pattern.search(stripped) for pattern in _WORD_BOUNDARY_CUES)
-    if not (has_fact or has_emphasis) and _is_label(stripped, weights.label_max_words):
+    max_label_words = weights.heading_max_words if heads_lines else weights.label_max_words
+    if not (has_fact or has_emphasis) and _is_label(stripped, max_label_words):
         return weights.label_score
 
     score = weights.base
