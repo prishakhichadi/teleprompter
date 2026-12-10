@@ -51,3 +51,25 @@ def test_resampler_halves_rate_and_preserves_tone() -> None:
 def test_resampler_identity_at_native_rate() -> None:
     block = np.arange(10, dtype=np.float32)
     assert Resampler(16_000).process(block) is block
+
+
+def test_audio_server_failure_on_import_is_a_device_error(monkeypatch) -> None:
+    import builtins
+
+    import pytest
+
+    from throughline.audio.capture import MicrophoneSource, list_input_devices
+    from throughline.errors import AudioDeviceError
+
+    real_import = builtins.__import__
+
+    def no_audio_server(name, *args, **kwargs):  # type: ignore[no-untyped-def]
+        if name == "sounddevice":
+            raise OSError("PulseAudio_Initialize: Can't connect to server")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_audio_server)
+    with pytest.raises(AudioDeviceError):
+        list_input_devices()
+    with pytest.raises(AudioDeviceError):
+        MicrophoneSource().start()

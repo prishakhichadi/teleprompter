@@ -51,9 +51,22 @@ class AudioSource(Protocol):
         ...
 
 
-def list_input_devices() -> list[InputDevice]:
-    import sounddevice as sd
+def _sounddevice() -> Any:
+    """Import sounddevice, which starts PortAudio on import.
 
+    With no audio server (a headless machine, a broken PulseAudio) that start
+    fails with ``PortAudioError`` or ``OSError`` before any of our code runs;
+    report it as the usual microphone problem instead of crashing.
+    """
+    try:
+        import sounddevice as sd
+    except Exception as exc:
+        raise _device_error() from exc
+    return sd
+
+
+def list_input_devices() -> list[InputDevice]:
+    sd = _sounddevice()
     try:
         devices = sd.query_devices()
         default_input = sd.default.device[0]
@@ -111,8 +124,7 @@ class MicrophoneSource:
         self._dropped_blocks = 0
 
     def start(self) -> None:
-        import sounddevice as sd
-
+        sd = _sounddevice()
         self._stopped.clear()
         try:
             try:
