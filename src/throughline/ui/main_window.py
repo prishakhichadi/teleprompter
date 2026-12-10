@@ -3,12 +3,21 @@
 from __future__ import annotations
 
 import logging
+from functools import partial
 from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QMarginsF, QUrl
-from PySide6.QtGui import QDesktopServices, QPageLayout, QPageSize, QPdfWriter, QTextDocument
+from PySide6.QtCore import QMarginsF, Qt, QUrl
+from PySide6.QtGui import (
+    QDesktopServices,
+    QKeySequence,
+    QPageLayout,
+    QPageSize,
+    QPdfWriter,
+    QShortcut,
+    QTextDocument,
+)
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -32,14 +41,17 @@ from throughline.services.history import SessionHistory
 from throughline.settings.model import Mode
 from throughline.slides.importers import SUPPORTED_SUFFIXES
 from throughline.ui.kit.feedback import ToastHost
+from throughline.ui.kit.palette import Command, CommandPalette
 from throughline.ui.pages.editor import EditorPage
-from throughline.ui.pages.home import HomePage, file_exists
+from throughline.ui.pages.home import HomePage, file_exists, summarize
 from throughline.ui.pages.report import ReportPage
 from throughline.ui.pages.session import LivePage, PreparingPage
 from throughline.ui.session import SessionController
 from throughline.ui.shell import AnimatedStack, Sidebar
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent
 
     from throughline.domain.analytics import SessionReport
@@ -49,6 +61,8 @@ if TYPE_CHECKING:
     from throughline.settings.store import SettingsStore
 
 logger = logging.getLogger(__name__)
+
+PALETTE_KEY: Final = "Ctrl+K"
 
 _FILE_FILTER: Final = (
     "Presentations and scripts (" + " ".join(f"*{s}" for s in SUPPORTED_SUFFIXES) + ")"
@@ -82,9 +96,8 @@ class MainWindow(QMainWindow):
         self._sidebar = Sidebar()
         self._sidebar.navigate.connect(self._navigate)
         self._sidebar.settings_requested.connect(self.open_settings)
-        self._sidebar.feedback_requested.connect(
-            lambda: QDesktopServices.openUrl(QUrl(FEEDBACK_URL))
-        )
+        self._sidebar.feedback_requested.connect(self._send_feedback)
+        self._sidebar.palette_requested.connect(self.open_palette)
         self._privacy_badge = self._sidebar.privacy
         self._pages = AnimatedStack()
         shell = QWidget()
@@ -102,7 +115,175 @@ class MainWindow(QMainWindow):
         self._report_page = self._build_report()
         for widget in (self._home, self._review, self._preparing, self._live, self._report_page):
             self._pages.addWidget(widget)
+        self._install_shortcuts()
         self._refresh_home()
+
+    # ------------------------------------------------------------------ keyboard
+
+    def _install_shortcuts(self) -> None:
+        bindings: list[tuple[str, Callable[[], object]]] = [
+            (PALETTE_KEY, self.open_palette),
+            ("Ctrl+O", self.choose_file),
+            ("Ctrl+Return", self._start_from_keyboard),
+            ("Ctrl+,", self.open_settings),
+            ("Ctrl+1", lambda: self._navigate("home")),
+            ("Ctrl+2", lambda: self._navigate_if("editor")),
+            ("Ctrl+3", lambda: self._navigate_if("live")),
+            ("Ctrl+4", lambda: self._navigate_if("report")),
+        ]
+        self._shortcuts = []
+        for keys, action in bindings:
+            shortcut = QShortcut(QKeySequence(keys), self)
+            shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+            shortcut.activated.connect(action)
+            self._shortcuts.append(shortcut)
+
+    def shortcut_keys(self) -> list[str]:
+        return [s.key().toString(QKeySequence.SequenceFormat.PortableText) for s in self._shortcuts]
+
+    def _navigate_if(self, key: str) -> None:
+        if self._sidebar.item(key).isEnabled():
+            self._navigate(key)
+
+    def _start_from_keyboard(self) -> None:
+        if self._deck is not None and self._session is None:
+            self.start_session()
+
+    def _send_feedback(self) -> None:
+        QDesktopServices.openUrl(QUrl(FEEDBACK_URL))
+
+    def commands(self) -> list[Command]:
+        """What the command palette offers right now."""
+        commands = [
+            Command(
+                "New presentation",
+                self.choose_file,
+                "plus",
+                "Start",
+                "Ctrl+O",
+                keywords=("open", "file", "deck", "import"),
+            ),
+            Command(
+                "Try the sample deck",
+                lambda: self.open_deck(sample_deck_path()),
+                "play",
+                "Start",
+                keywords=("demo", "example"),
+            ),
+        ]
+        if self._deck is not None and self._session is None:
+            rehearse = self._settings.mode is Mode.REHEARSAL
+            commands.append(
+                Command(
+                    "Start rehearsal" if rehearse else "Start presenting",
+                    self.start_session,
+                    "mic" if rehearse else "presentation",
+                    "Start",
+                    "Ctrl+Return",
+                    subtitle=self._deck.title,
+                    keywords=("begin", "go"),
+                )
+            )
+            other = "Present" if rehearse else "Rehearse"
+            commands.append(
+                Command(
+                    f"Switch to {other} mode",
+                    lambda: self._mode_control.set_current_index(1 if rehearse else 0),
+                    "sliders-horizontal",
+                    "Start",
+                    keywords=("mode", "live", "rehearsal"),
+                )
+            )
+            commands.append(
+                Command(
+                    "Paste a separate script…",
+                    self._review.open_script_dialog,
+                    "clipboard-paste",
+                    "Script",
+                    keywords=("notes", "text"),
+                )
+            )
+        if self._session is not None and self._session.started:
+            commands += [
+                Command("Pause or resume listening", self._toggle_pause, "pause", "Session"),
+                Command("Show or hide the overlay", self._toggle_overlay, "eye", "Session"),
+                Command(
+                    "Finish and see report",
+                    self._stop_session,
+                    "flag",
+                    "Session",
+                    keywords=("stop", "end"),
+                ),
+            ]
+        if self._report is not None:
+            commands += [
+                Command(
+                    "Export report as Markdown…",
+                    self._export_markdown,
+                    "file-down",
+                    "Report",
+                    keywords=("save", "md"),
+                ),
+                Command(
+                    "Export report as PDF…",
+                    self._export_pdf,
+                    "file-down",
+                    "Report",
+                    keywords=("save", "print"),
+                ),
+            ]
+        commands += [
+            Command(
+                "Go to Presentations",
+                lambda: self._navigate("home"),
+                "layers",
+                "Go to",
+                "Ctrl+1",
+                keywords=("home",),
+            ),
+        ]
+        for key, title, icon, keys in (
+            ("editor", "Go to Script", "file-text", "Ctrl+2"),
+            ("live", "Go to Live session", "audio-lines", "Ctrl+3"),
+            ("report", "Go to Report", "chart-column", "Ctrl+4"),
+        ):
+            if self._sidebar.item(key).isEnabled():
+                commands.append(Command(title, partial(self._navigate, key), icon, "Go to", keys))
+        for summary in summarize(SessionHistory(self._paths.history).entries())[:5]:
+            commands.append(
+                Command(
+                    summary.title,
+                    partial(self._open_recent, summary.path, summary.title),
+                    "presentation",
+                    "Recent decks",
+                    subtitle="Open",
+                    keywords=("recent", "deck"),
+                )
+            )
+        commands += [
+            Command(
+                "Settings",
+                self.open_settings,
+                "settings",
+                "App",
+                "Ctrl+,",
+                keywords=("preferences", "options", "microphone", "overlay"),
+            ),
+            Command(
+                "Send feedback",
+                self._send_feedback,
+                "message-square-text",
+                "App",
+                keywords=("bug", "idea", "help"),
+            ),
+        ]
+        return commands
+
+    def open_palette(self) -> None:
+        palette = CommandPalette(self, self.commands())
+        self._palette = palette
+        if palette.exec() and palette.chosen is not None:
+            palette.chosen.action()
 
     # ------------------------------------------------------------------ home
 

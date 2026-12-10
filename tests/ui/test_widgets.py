@@ -353,3 +353,19 @@ def test_onboarding_steps_and_finish(qtbot, monkeypatch, tmp_path) -> None:
     wizard._finish_with_sample()
     assert wizard.wants_sample
     assert wizard.result_settings().onboarding_complete
+
+
+def test_main_window_shortcuts_and_palette_commands(qtbot, app_env) -> None:
+    from throughline.ui.main_window import MainWindow, sample_deck_path
+
+    paths, store, settings = app_env
+    window = MainWindow(settings, store, paths, reduced_motion=True)
+    qtbot.addWidget(window)
+    assert {"Ctrl+K", "Ctrl+O", "Ctrl+Return", "Ctrl+,"} <= set(window.shortcut_keys())
+    titles = [c.title for c in window.commands()]
+    assert "New presentation" in titles
+    assert "Start rehearsal" not in titles
+    window.open_deck(sample_deck_path())
+    titles = [c.title for c in window.commands()]
+    assert "Start rehearsal" in titles
+    assert "Go to Script" in titles
