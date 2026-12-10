@@ -7,17 +7,14 @@ from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QMarginsF, Qt, QUrl
+from PySide6.QtCore import QMarginsF, QUrl
 from PySide6.QtGui import QDesktopServices, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QMainWindow,
-    QPlainTextEdit,
     QProgressBar,
     QTextBrowser,
-    QTreeWidget,
-    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -31,7 +28,6 @@ from throughline.domain.events import (
     Event,
 )
 from throughline.domain.events import SlideChanged as SlideChangedEvent
-from throughline.domain.model import Importance
 from throughline.errors import DeckImportError, ThroughlineError
 from throughline.report.render import to_html, to_markdown
 from throughline.services.factory import load_deck
@@ -39,8 +35,8 @@ from throughline.services.history import SessionHistory
 from throughline.settings.model import Mode
 from throughline.slides.importers import SUPPORTED_SUFFIXES
 from throughline.ui.components import Card, LevelMeter, button, hstack, label
-from throughline.ui.kit.controls import SegmentedControl
 from throughline.ui.kit.feedback import ToastHost
+from throughline.ui.pages.editor import EditorPage
 from throughline.ui.pages.home import HomePage, file_exists
 from throughline.ui.session import SessionController
 from throughline.ui.shell import AnimatedStack, Sidebar
@@ -57,7 +53,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-LONG_SCRIPT_POINTS: Final = 400
 _FILE_FILTER: Final = (
     "Presentations and scripts (" + " ".join(f"*{s}" for s in SUPPORTED_SUFFIXES) + ")"
 )
@@ -231,94 +226,30 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ review
 
-    def _build_review(self) -> QWidget:
-        self._review_title = label("", "title", wrap=True)
-        self._review_summary = label("", "muted", wrap=True)
-        self._points = QTreeWidget()
-        self._points.setHeaderLabels(["Must say · Point", "Importance"])
-        self._points.setColumnWidth(0, 520)
-        self._points.setAccessibleName("Script points by slide")
-        self._points.itemChanged.connect(self._on_point_checked)
-        self._script_editor = QPlainTextEdit()
-        self._script_editor.setPlaceholderText(
-            "Optional: paste a separate script. Separate slides with a blank line, or start a "
-            "block with “Slide 3:” to place it. Leave empty to use the speaker notes."
-        )
-        self._script_editor.setMaximumHeight(120)
-        self._script_editor.setAccessibleName("Separate script")
-        apply_script = button("Use this script", self._apply_script)
-        start = button("Start", self.start_session, variant="primary")
-        back = button("Back", lambda: self._navigate("home"))
-        self._mode_control = SegmentedControl(
-            ["Rehearse", "Present"],
-            0 if self._settings.mode is Mode.REHEARSAL else 1,
-            icons=["mic", "presentation"],
-            accessible_name="Mode",
-        )
-        self._mode_control.changed.connect(self._on_mode_changed)
-        hint = label(
-            "Tick “must say” on points you can't afford to skip: they always alert, even in Live "
-            "mode. Unticked points are weighted by how important they look.",
-            "caption",
-            wrap=True,
-        )
-        return page(
-            self._review_title,
-            self._review_summary,
-            self._points,
-            hint,
-            self._script_editor,
-            hstack(apply_script, None, self._mode_control, back, start),
-            grow=self._points,
-        )
+    def _build_review(self) -> EditorPage:
+        editor = EditorPage(0 if self._settings.mode is Mode.REHEARSAL else 1)
+        editor.start_requested.connect(self.start_session)
+        editor.must_say_changed.connect(self._on_must_say)
+        editor.script_submitted.connect(self._apply_script)
+        editor.mode_changed.connect(self._on_mode_changed)
+        self._mode_control = editor.mode
+        return editor
 
     def _show_review(self) -> None:
-        deck = self._deck
-        if deck is None:
+        if self._deck is None:
             return
-        self._review_title.setText(deck.title)
-        notes = sum(1 for p in deck.points if p.source.value != "slide")
-        warning = (
-            " That's a long script; consider marking must-say points so alerts stay focused."
-            if len(deck.points) > LONG_SCRIPT_POINTS
-            else ""
-        )
-        self._review_summary.setText(
-            f"{len(deck.slides)} slides · {len(deck.points)} points to follow "
-            f"({notes} from your notes or script).{warning}"
-        )
-        self._points.blockSignals(True)
-        self._points.clear()
-        for slide in deck.slides:
-            parent = QTreeWidgetItem(self._points, [f"{slide.number}. {slide.title or 'Untitled'}"])
-            parent.setFirstColumnSpanned(True)
-            for point in deck.points_on(slide.index):
-                item = QTreeWidgetItem(parent, [point.text, importance_label(point.tier)])
-                item.setData(0, Qt.ItemDataRole.UserRole, point.id)
-                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                item.setCheckState(
-                    0, Qt.CheckState.Checked if point.must_say else Qt.CheckState.Unchecked
-                )
-                item.setToolTip(0, "Tick to mark as must say")
-            parent.setExpanded(True)
-        self._points.blockSignals(False)
+        self._review.show_deck(self._deck)
         self._show(self._review)
 
-    def _on_point_checked(self, item: QTreeWidgetItem, column: int) -> None:
-        point_id = item.data(0, Qt.ItemDataRole.UserRole)
-        if self._deck is None or column != 0 or not point_id:
-            return
-        must_say = item.checkState(0) == Qt.CheckState.Checked
-        self._deck = self._deck.with_must_say([point_id], must_say)
-        tier = self._deck.point(point_id).tier
-        item.setText(1, "Must say" if must_say else importance_label(tier))
+    def _on_must_say(self, point_id: str, must_say: bool) -> None:
+        if self._deck is not None:
+            self._deck = self._deck.with_must_say([point_id], must_say)
 
-    def _apply_script(self) -> None:
+    def _apply_script(self, text: str) -> None:
         if self._deck is None or self._deck.source_path is None:
             return
-        script = self._script_editor.toPlainText().strip() or None
         must_say = [p.id for p in self._deck.points if p.must_say]
-        self.open_deck(Path(self._deck.source_path), script)
+        self.open_deck(Path(self._deck.source_path), text or None)
         if self._deck is not None and must_say:
             known = [pid for pid in must_say if pid in {p.id for p in self._deck.points}]
             self._deck = self._deck.with_must_say(known)
@@ -605,7 +536,3 @@ def export_pdf(html_text: str, path: Path) -> None:
     document = QTextDocument()
     document.setHtml(html_text)
     document.print_(writer)
-
-
-def importance_label(tier: Importance) -> str:
-    return {Importance.KEY: "Key", Importance.NORMAL: "Normal", Importance.LOW: "Minor"}[tier]

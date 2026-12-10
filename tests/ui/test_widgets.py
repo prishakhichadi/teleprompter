@@ -122,12 +122,13 @@ def test_main_window_opens_sample_and_marks_must_say(qtbot, app_env) -> None:
     qtbot.addWidget(window)
     window.open_deck(sample_deck_path())
     assert window._pages.currentWidget() is window._review
-    slide = window._points.topLevelItem(1)
-    point_item = slide.child(0)
-    point_item.setCheckState(0, Qt.CheckState.Checked)
-    point_id = point_item.data(0, Qt.ItemDataRole.UserRole)
-    assert window._deck.point(point_id).must_say
-    assert point_item.text(1) == "Must say"
+    row = window._review.rows()[0]
+    row.star.set_checked(True)
+    assert window._deck.point(row.point_id).must_say
+    assert row.badge_text() == "Must say"
+    row.star.set_checked(False)
+    assert not window._deck.point(row.point_id).must_say
+    assert len(window._review.thumbs()) == len(window._deck.slides)
 
 
 def test_main_window_rejects_unsupported_file(qtbot, app_env, tmp_path) -> None:
@@ -217,3 +218,25 @@ def test_home_shows_decks_from_history(qtbot, app_env, tmp_path) -> None:
     window._home.deck_requested.emit(str(sample_deck_path()), "Sample")
     assert window._pages.currentWidget() is window._review
     assert window._sidebar.item("editor").isEnabled()
+
+
+def test_editor_rail_scrolls_to_a_slide_and_mode_relabels_start(qtbot) -> None:
+    from throughline.domain.deck_builder import build_deck
+    from throughline.domain.model import Slide
+    from throughline.ui.pages.editor import EditorPage
+
+    slides = [
+        Slide(i, f"Slide title {i}", (), f"Point one on {i}. Point two on {i}.") for i in range(8)
+    ]
+    deck = build_deck(slides, title="Long talk")
+    page = EditorPage()
+    qtbot.addWidget(page)
+    page.resize(1000, 600)
+    page.show()
+    page.show_deck(deck)
+    assert "8 slides" in page.header.subtitle.text()
+    page.scroll_to_slide(5)
+    assert page.selected_slide() == 5
+    with qtbot.waitSignal(page.mode_changed):
+        page.mode.set_current_index(1)
+    assert page.start.text() == "Start presenting"
