@@ -17,9 +17,9 @@ jobs:
       matrix:
         include:
           - os: macos-14
-            artifact: Throughline-macOS-arm64.zip
+            artifact: Throughline-macOS-arm64.dmg
           - os: macos-15-intel
-            artifact: Throughline-macOS-x86_64.zip
+            artifact: Throughline-macOS-x86_64.dmg
           - os: windows-latest
             artifact: Throughline-Windows-x64.zip
           - os: ubuntu-22.04
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           case "$RUNNER_OS" in
-            macOS) dist/Throughline.app/Contents/MacOS/Throughline --self-test ;;
+            macOS) bash scripts/smoke_app.sh dist/Throughline.app/Contents/MacOS/Throughline ;;
             Windows) dist/Throughline/Throughline.exe --self-test ;;
             Linux) dist/Throughline/Throughline --self-test ;;
           esac
@@ -53,7 +53,7 @@ jobs:
         run: |
           cd dist
           case "$RUNNER_OS" in
-            macOS) ditto -c -k --keepParent Throughline.app "../${{ matrix.artifact }}" ;;
+            macOS) bash ../scripts/build_dmg.sh "../${{ matrix.artifact }}" ;;
             Windows) 7z a "../${{ matrix.artifact }}" Throughline ;;
             Linux) tar czf "../${{ matrix.artifact }}" Throughline ;;
           esac

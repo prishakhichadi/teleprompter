@@ -56,6 +56,29 @@ jobs:
           exit $status
 
 
+  package-macos:
+    name: macOS app (build and smoke test)
+    # Builds the installable app on every push, so packaging breaks show up the
+    # day they're made, not on release day. The DMG is kept on the run (private to
+    # the repository, 14 days) for trying a build; nothing is published.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2  # exact tags only; there is no moving v10
+        with:
+          python-version: "3.11"
+          enable-cache: true
+      - run: uv sync --locked --group package
+      - run: uv run --group package pyinstaller packaging/throughline.spec --noconfirm
+      - run: bash scripts/smoke_app.sh dist/Throughline.app/Contents/MacOS/Throughline
+      - run: bash scripts/build_dmg.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Throughline-macOS-arm64
+          path: dist/*.dmg
+          retention-days: 14
+          if-no-files-found: error
+
   eval:
     name: Matching eval (regression gate)
     runs-on: ubuntu-latest
