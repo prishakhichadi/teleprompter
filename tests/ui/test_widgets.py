@@ -130,21 +130,18 @@ def test_main_window_opens_sample_and_marks_must_say(qtbot, app_env) -> None:
     assert point_item.text(1) == "Must say"
 
 
-def test_main_window_rejects_unsupported_file(qtbot, app_env, monkeypatch, tmp_path) -> None:
-    from PySide6.QtWidgets import QMessageBox
-
+def test_main_window_rejects_unsupported_file(qtbot, app_env, tmp_path) -> None:
     from throughline.ui.main_window import MainWindow
 
     paths, store, settings = app_env
     window = MainWindow(settings, store, paths, reduced_motion=True)
     qtbot.addWidget(window)
-    shown = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *args: shown.append(args[2]))
+    window.show()
     bad = tmp_path / "talk.key"
     bad.write_bytes(b"x")
     window.open_deck(bad)
-    assert shown
-    assert "Keynote" in shown[0]
+    (toast,) = window.toasts.toasts()
+    assert "Keynote" in toast.body.text()
     assert window._pages.currentWidget() is window._home
 
 
@@ -161,7 +158,7 @@ def test_privacy_badge_reflects_cloud_setting(qtbot, app_env) -> None:
     )
     window = MainWindow(cloud, store, paths, reduced_motion=True)
     qtbot.addWidget(window)
-    assert "Cloud summary on" in window._privacy_badge.text()
+    assert window._privacy_badge.text() == "Cloud summaries on"
 
 
 def test_settings_dialog_round_trip(qtbot) -> None:
@@ -193,3 +190,30 @@ def test_settings_dialog_blocks_english_model_for_other_language(qtbot, monkeypa
     dialog._save()
     assert dialog.result() == 0
     assert dialog.result_settings().speech.language == "en"
+
+
+def test_home_shows_decks_from_history(qtbot, app_env, tmp_path) -> None:
+    from tests.ui.demo import demo_report
+    from throughline.services.history import SessionHistory
+    from throughline.ui.main_window import MainWindow, sample_deck_path
+
+    paths, store, settings = app_env
+    history = SessionHistory(paths.history)
+    history.save(
+        "a", "2026-12-01 10:00", "rehearsal", demo_report(), deck_path=str(sample_deck_path())
+    )
+    history.save(
+        "b", "2026-12-02 10:00", "live", demo_report(), deck_path=str(tmp_path / "gone.pptx")
+    )
+    window = MainWindow(settings, store, paths, reduced_motion=True)
+    qtbot.addWidget(window)
+    window.show()
+    (card,) = window._home.deck_cards()
+    assert card.summary.sessions == 2
+    assert card.summary.path.endswith("gone.pptx")
+    card.clicked.emit()
+    assert window.toasts.toasts()
+    assert window._pages.currentWidget() is window._home
+    window._home.deck_requested.emit(str(sample_deck_path()), "Sample")
+    assert window._pages.currentWidget() is window._review
+    assert window._sidebar.item("editor").isEnabled()

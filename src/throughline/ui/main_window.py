@@ -10,16 +10,11 @@ from typing import TYPE_CHECKING, Final
 from PySide6.QtCore import QMarginsF, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 from PySide6.QtWidgets import (
-    QButtonGroup,
     QFileDialog,
-    QListWidget,
-    QListWidgetItem,
+    QHBoxLayout,
     QMainWindow,
-    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
-    QPushButton,
-    QStackedWidget,
     QTextBrowser,
     QTreeWidget,
     QTreeWidgetItem,
@@ -27,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from throughline.branding import APP_NAME, FEEDBACK_URL, TAGLINE
+from throughline.branding import APP_NAME, FEEDBACK_URL
 from throughline.domain.events import (
     AudioLevel,
     EngineState,
@@ -43,8 +38,12 @@ from throughline.services.factory import load_deck
 from throughline.services.history import SessionHistory
 from throughline.settings.model import Mode
 from throughline.slides.importers import SUPPORTED_SUFFIXES
-from throughline.ui.components import Card, LevelMeter, badge, button, hstack, label, set_tone
+from throughline.ui.components import Card, LevelMeter, button, hstack, label
+from throughline.ui.kit.controls import SegmentedControl
+from throughline.ui.kit.feedback import ToastHost
+from throughline.ui.pages.home import HomePage, file_exists
 from throughline.ui.session import SessionController
+from throughline.ui.shell import AnimatedStack, Sidebar
 from throughline.ui.tokens import SPACE
 
 if TYPE_CHECKING:
@@ -99,10 +98,24 @@ class MainWindow(QMainWindow):
         self._session: SessionController | None = None
         self._report: SessionReport | None = None
         self.setWindowTitle(APP_NAME)
-        self.setMinimumSize(760, 560)
+        self.setMinimumSize(880, 600)
         self.setAcceptDrops(True)
-        self._pages = QStackedWidget()
-        self.setCentralWidget(self._pages)
+        self._sidebar = Sidebar()
+        self._sidebar.navigate.connect(self._navigate)
+        self._sidebar.settings_requested.connect(self.open_settings)
+        self._sidebar.feedback_requested.connect(
+            lambda: QDesktopServices.openUrl(QUrl(FEEDBACK_URL))
+        )
+        self._privacy_badge = self._sidebar.privacy
+        self._pages = AnimatedStack()
+        shell = QWidget()
+        row = QHBoxLayout(shell)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self._sidebar)
+        row.addWidget(self._pages, 1)
+        self.setCentralWidget(shell)
+        self.toasts = ToastHost(shell)
         self._home = self._build_home()
         self._review = self._build_review()
         self._preparing = self._build_preparing()
@@ -114,97 +127,75 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ home
 
-    def _build_home(self) -> QWidget:
-        title = label(APP_NAME, "display")
-        tagline = label(TAGLINE, "subtitle", wrap=True)
-        self._privacy_badge = badge("")
-        open_button = button(
-            "Open your deck or script…",
-            self.choose_file,
-            variant="primary",
-            tooltip="PowerPoint (.pptx), PDF, Word (.docx), or a text script (.txt, .md)",
+    def _build_home(self) -> HomePage:
+        home = HomePage()
+        home.new_requested.connect(self.choose_file)
+        home.sample_requested.connect(lambda: self.open_deck(sample_deck_path()))
+        home.deck_requested.connect(self._open_recent)
+        return home
+
+    def _open_recent(self, path: str, title: str) -> None:
+        if file_exists(path):
+            self.open_deck(Path(path))
+            return
+        self.toasts.show_toast(
+            f"We can't find “{title}”",
+            "It may have been moved or renamed. Open it again from its new place.",
+            tone="attention",
+            action=("Find it…", self.choose_file),
         )
-        sample_button = button(
-            "Try the sample deck",
-            lambda: self.open_deck(sample_deck_path()),
-            tooltip="A 5-slide talk you can rehearse right now, no preparation needed",
-        )
-        hint = label("Or drop a file anywhere in this window.", "caption")
 
-        self._mode_buttons = QButtonGroup(self)
-        rehearsal = QPushButton("Rehearsal")
-        live = QPushButton("Live")
-        for index, (mode_button, mode) in enumerate(
-            ((rehearsal, Mode.REHEARSAL), (live, Mode.LIVE))
-        ):
-            mode_button.setCheckable(True)
-            mode_button.setChecked(self._settings.mode is mode)
-            self._mode_buttons.addButton(mode_button, index)
-        self._mode_buttons.idClicked.connect(self._on_mode_clicked)
-        self._mode_hint = label("", "caption", wrap=True)
-
-        start_card = Card()
-        start_card.body.addWidget(label("Start", "title"))
-        start_card.body.addWidget(hstack(open_button, sample_button, stretch_last=True))
-        start_card.body.addWidget(hint)
-        start_card.body.addWidget(hstack(label("Mode:"), rehearsal, live, stretch_last=True))
-        start_card.body.addWidget(self._mode_hint)
-
-        self._recent = QListWidget()
-        self._recent.setAccessibleName("Recent sessions")
-        self._recent.setMaximumHeight(180)
-        recent_card = Card()
-        recent_card.body.addWidget(label("Recent sessions", "subtitle"))
-        self._recent_empty = label(
-            "Your rehearsals will appear here, so you can see yourself improve.", "muted", wrap=True
-        )
-        recent_card.body.addWidget(self._recent_empty)
-        recent_card.body.addWidget(self._recent)
-
-        footer = hstack(
-            self._privacy_badge,
-            None,
-            button("Settings", self.open_settings, variant="link"),
-            button(
-                "Send feedback",
-                lambda: QDesktopServices.openUrl(QUrl(FEEDBACK_URL)),
-                variant="link",
-            ),
-            spacing=SPACE.lg,
-        )
-        return page(hstack(title, None), tagline, start_card, recent_card, footer)
-
-    def _on_mode_clicked(self, index: int) -> None:
+    def _on_mode_changed(self, index: int) -> None:
         mode = Mode.REHEARSAL if index == 0 else Mode.LIVE
         self._settings = self._settings.model_copy(update={"mode": mode})
         self._store.save(self._settings)
         self._refresh_home()
 
     def _refresh_home(self) -> None:
-        rehearsal = self._settings.mode is Mode.REHEARSAL
-        self._mode_hint.setText(
-            "Rehearsal shows rich feedback: live transcript, every skipped point, and a report."
-            if rehearsal
-            else "Live is minimal and calm: current and next point, key points only."
-        )
         cloud = self._settings.cloud_enabled
-        self._privacy_badge.setText("● Cloud summary on" if cloud else "● Local only")
-        set_tone(self._privacy_badge, "attention" if cloud else "accent")
-        self._privacy_badge.setToolTip(
-            "Summaries of skipped points are sent to your chosen cloud provider."
-            if cloud
-            else "Audio, transcripts and your script never leave this computer."
+        self._privacy_badge.set_text(
+            "Cloud summaries on" if cloud else "Local only", "attention" if cloud else "accent"
         )
-        self._recent.clear()
-        entries = SessionHistory(self._paths.history).entries()
-        for entry in reversed(entries[-12:]):
-            QListWidgetItem(
-                f"{entry.started} · {entry.deck_title} · {entry.coverage_ratio:.0%} covered · "
-                f"{entry.average_wpm:.0f} wpm",
-                self._recent,
-            )
-        self._recent.setVisible(bool(entries))
-        self._recent_empty.setVisible(not entries)
+        self._privacy_badge.setToolTip(
+            "When you skip a section, its text is sent to your chosen provider for a summary."
+            if cloud
+            else "Your audio, transcripts and script never leave this computer."
+        )
+        self._home.refresh(SessionHistory(self._paths.history).entries())
+        self._sync_sidebar()
+
+    def _sync_sidebar(self) -> None:
+        sidebar = self._sidebar
+        sidebar.set_available("editor", self._deck is not None)
+        sidebar.set_available("live", self._session is not None and self._session.started)
+        sidebar.set_available("report", self._report is not None)
+        current = self._pages.currentWidget()
+        keys: dict[QWidget | None, str] = {
+            self._home: "home",
+            self._review: "editor",
+            self._preparing: "editor",
+            self._live: "live",
+            self._report_page: "report",
+        }
+        sidebar.select(keys.get(current, "home"))
+
+    def _navigate(self, key: str) -> None:
+        target = {
+            "home": self._home,
+            "editor": self._review,
+            "live": self._live,
+            "report": self._report_page,
+        }[key]
+        if key == "home":
+            self._refresh_home()
+        self._show(target)
+
+    def _show(self, page: QWidget) -> None:
+        order = [self._home, self._review, self._preparing, self._live, self._report_page]
+        before = self._pages.currentWidget()
+        direction = 1 if before not in order or order.index(page) >= order.index(before) else -1
+        self._pages.show_page(page, direction)
+        self._sync_sidebar()
 
     # ------------------------------------------------------------------ opening decks
 
@@ -226,14 +217,14 @@ class MainWindow(QMainWindow):
         try:
             deck = load_deck(path, script)
         except DeckImportError as exc:
-            QMessageBox.warning(self, "Couldn't open that file", exc.user_text())
+            self.toasts.show_toast("Couldn't open that file", exc.user_text(), tone="attention")
             return
         if deck.is_empty:
-            QMessageBox.information(
-                self,
+            self.toasts.show_toast(
                 "Nothing to follow yet",
-                "This deck has no speaker notes or slide text. Paste your script on the next "
-                "screen so Throughline knows what you plan to say.",
+                "This deck has no speaker notes or slide text. Paste your script so "
+                "Throughline knows what you plan to say.",
+                tone="attention",
             )
         self._deck = deck
         self._show_review()
@@ -257,7 +248,14 @@ class MainWindow(QMainWindow):
         self._script_editor.setAccessibleName("Separate script")
         apply_script = button("Use this script", self._apply_script)
         start = button("Start", self.start_session, variant="primary")
-        back = button("Back", lambda: self._pages.setCurrentWidget(self._home))
+        back = button("Back", lambda: self._navigate("home"))
+        self._mode_control = SegmentedControl(
+            ["Rehearse", "Present"],
+            0 if self._settings.mode is Mode.REHEARSAL else 1,
+            icons=["mic", "presentation"],
+            accessible_name="Mode",
+        )
+        self._mode_control.changed.connect(self._on_mode_changed)
         hint = label(
             "Tick “must say” on points you can't afford to skip: they always alert, even in Live "
             "mode. Unticked points are weighted by how important they look.",
@@ -270,7 +268,7 @@ class MainWindow(QMainWindow):
             self._points,
             hint,
             self._script_editor,
-            hstack(apply_script, None, back, start),
+            hstack(apply_script, None, self._mode_control, back, start),
             grow=self._points,
         )
 
@@ -304,7 +302,7 @@ class MainWindow(QMainWindow):
                 item.setToolTip(0, "Tick to mark as must say")
             parent.setExpanded(True)
         self._points.blockSignals(False)
-        self._pages.setCurrentWidget(self._review)
+        self._show(self._review)
 
     def _on_point_checked(self, item: QTreeWidgetItem, column: int) -> None:
         point_id = item.data(0, Qt.ItemDataRole.UserRole)
@@ -364,7 +362,7 @@ class MainWindow(QMainWindow):
     def _cancel_preparation(self) -> None:
         if self._session is not None and not self._session.started:
             self._drop_session()
-        self._pages.setCurrentWidget(self._review)
+        self._show(self._review)
 
     def start_session(self) -> None:
         if self._deck is None:
@@ -377,7 +375,7 @@ class MainWindow(QMainWindow):
         self._prepare_title.setText("Getting ready…")
         self._prepare_bar.setRange(0, 0)
         self._prepare_step.setText("Loading the speech model")
-        self._pages.setCurrentWidget(self._preparing)
+        self._show(self._preparing)
         session = SessionController(
             self._deck,
             self._settings,
@@ -430,7 +428,7 @@ class MainWindow(QMainWindow):
         if self._session.hotkey_error:
             self._live_error.setText(self._session.hotkey_error)
             self._live_error.setVisible(True)
-        self._pages.setCurrentWidget(self._live)
+        self._show(self._live)
 
     # ------------------------------------------------------------------ live
 
@@ -538,7 +536,7 @@ class MainWindow(QMainWindow):
         self._prepare_bar.setValue(0)
         self._prepare_step.setText(message)
         self._prepare_retry.setVisible(True)
-        self._pages.setCurrentWidget(self._preparing)
+        self._show(self._preparing)
 
     def _on_session_finished(self, report: SessionReport) -> None:
         if not self._current(self.sender()):
@@ -547,7 +545,7 @@ class MainWindow(QMainWindow):
         self._report = report
         history = SessionHistory(self._paths.history).entries(report.deck_title)
         self._report_view.setHtml(to_html(report, history, cloud=self._settings.cloud_enabled))
-        self._pages.setCurrentWidget(self._report_page)
+        self._show(self._report_page)
 
     def _export_markdown(self) -> None:
         if self._report is None:
@@ -576,7 +574,7 @@ class MainWindow(QMainWindow):
 
     def _go_home(self) -> None:
         self._refresh_home()
-        self._pages.setCurrentWidget(self._home)
+        self._show(self._home)
 
     # ------------------------------------------------------------------ settings
 

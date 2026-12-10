@@ -40,6 +40,7 @@ def role_font(role: str) -> QFont:
         "subtitle": (TYPE.heading, weight.DemiBold, TRACK.heading),
         "strong": (TYPE.body, weight.DemiBold, 0.0),
         "body": (TYPE.body, weight.Normal, 0.0),
+        "small": (TYPE.small, weight.Normal, 0.0),
         "secondary": (TYPE.body, weight.Normal, 0.0),
         "muted": (TYPE.body, weight.Normal, 0.0),
         "caption": (TYPE.caption, weight.Normal, 0.0),
