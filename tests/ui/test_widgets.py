@@ -1,3 +1,4 @@
+import itertools
 from pathlib import Path
 
 import pytest
@@ -364,3 +365,48 @@ def test_minute_ticks_land_on_whole_minutes() -> None:
     long_talk = minute_ticks(20.0, 1500.0)
     assert all(t % 300 == 0 for t in long_talk)
     assert len(long_talk) <= 6
+
+
+def _visible_rows(overlay: OverlayWindow) -> list[QRect]:
+    rows = [overlay._current, overlay._next, overlay._ghost, overlay._details, overlay._progress]
+    return [w.geometry() for w in rows if w.isVisible()]
+
+
+@pytest.mark.parametrize("size", [(640, 240), (560, 168), (300, 0)])
+def test_overlay_rows_never_overlap_when_a_summary_appears(qtbot, size) -> None:
+    """A recovery summary in a small overlay used to draw over the "Heard" line."""
+    overlay = OverlayWindow(OverlayOptions(rehearsal=True))
+    qtbot.addWidget(overlay)
+    overlay.resize(*size)  # (300, 0): as small as the overlay will go
+    overlay.show()
+    state = _state(
+        current="Devil, demons, monsters and the enemy.",
+        upcoming="We see it in other people.",
+        transcript="images of the shadow include devil, demons, monsters and the enemy",
+        ghost_lines=(
+            "“Everyone carries a shadow” (Jung, 1938)",
+            "Less it is lived consciously, darker and denser it becomes",
+        ),
+        ghost_provider="Local",
+        ghost_until=10.0,
+    )
+    overlay.set_state(state, 0.0)
+    qtbot.wait(50)
+    rows = sorted(_visible_rows(overlay), key=QRect.top)
+    assert overlay._ghost.isVisible()  # the summary is what matters most right now
+    for upper, lower in itertools.pairwise(rows):
+        assert upper.bottom() < lower.top(), (upper, lower)
+    card = overlay.card_rect().toRect()
+    assert all(card.contains(row) for row in rows)
+    # Only the smallest overlay gives the current point's place to the summary.
+    assert overlay._current.isVisible() or size != (640, 240)
+    overlay._hide_ghost()
+    assert overlay._current.isVisible()
+    status = [
+        w
+        for w in (overlay._dot, overlay._status, overlay._slide, overlay._missed_pill)
+        if w.isVisible()
+    ]
+    assert overlay._missed_pill in status
+    for widget in status:  # nothing in the status row is cut off
+        assert widget.width() >= widget.sizeHint().width(), widget

@@ -41,7 +41,7 @@ from throughline.ui.overlay_model import GHOST_VISIBLE_S, Indicator, MissedItem,
 from throughline.ui.tokens import MOTION, OVERLAY, RADIUS, SPACE, TYPE
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from PySide6.QtGui import QEnterEvent, QKeyEvent, QMouseEvent, QPaintEvent
 
@@ -291,7 +291,12 @@ def _paint_card(
 
 
 class GhostCard(QWidget):
-    """The recovery summary: a soft amber panel with a bar down its left edge."""
+    """The recovery summary: a soft amber panel with a bar down its left edge.
+
+    It wraps its lines when the overlay has room. When it doesn't, the overlay
+    asks for at most ``max_lines`` lines, each cut to one row with an ellipsis,
+    and the source line says how many more there are.
+    """
 
     def __init__(self, px: int) -> None:
         super().__init__()
@@ -299,21 +304,66 @@ class GhostCard(QWidget):
         layout.setContentsMargins(SPACE.md + 3, SPACE.sm, SPACE.md, SPACE.sm)
         layout.setSpacing(2)
         self.body = QLabel()
-        self.body.setTextFormat(Qt.TextFormat.RichText)  # lines are escaped by the caller
+        self.body.setTextFormat(Qt.TextFormat.RichText)  # lines are escaped here
         self.body.setWordWrap(True)
         _tinted(self.body, OVERLAY.text)
         layout.addWidget(self.body)
         self.source = _Text(OVERLAY.text_muted, px)
         layout.addWidget(self.source)
+        self._lines: tuple[str, ...] = ()
+        self._source = ""
+        self._max_lines: int | None = None
         self.set_px(px)
 
     def set_px(self, px: int) -> None:
         self.body.setFont(ui_font(px))
         self.source.setFont(ui_font(max(9, px - 3)))
 
-    def set_content(self, body_html: str, source: str) -> None:
-        self.body.setText(body_html)
-        self.source.setText(source)
+    def set_content(self, lines: Sequence[str], source: str) -> None:
+        self._lines = tuple(lines)
+        self._source = source
+        self._refresh()
+
+    def set_max_lines(self, max_lines: int | None) -> None:
+        """None wraps every line; a number shows that many, one row each."""
+        self._max_lines = max_lines
+        self._refresh()
+
+    @property
+    def max_lines(self) -> int | None:
+        return self._max_lines
+
+    @property
+    def line_count(self) -> int:
+        return len(self._lines)
+
+    def height_for(self, width: int) -> int:
+        layout = self.layout()
+        self._refresh(width)
+        if layout is None:
+            return 0
+        height = layout.totalHeightForWidth(width)
+        # Without wrapping nothing depends on the width: the plain hint is exact.
+        return height if height >= 0 else layout.totalSizeHint().height()
+
+    def _refresh(self, width: int | None = None) -> None:
+        compact = self._max_lines is not None
+        shown = self._lines[: self._max_lines] if compact else self._lines
+        self.body.setWordWrap(not compact)
+        if compact:
+            layout = self.layout()
+            margins = layout.contentsMargins() if layout is not None else None
+            inner = (width or self.width()) - (margins.left() + margins.right() if margins else 0)
+            metrics = self.body.fontMetrics()
+            rows = [
+                metrics.elidedText(f"↩ {line}", Qt.TextElideMode.ElideRight, max(40, inner))
+                for line in shown
+            ]
+        else:
+            rows = [f"↩ {line}" for line in shown]
+        self.body.setText("<br>".join(html.escape(row) for row in rows))
+        hidden = len(self._lines) - len(shown)
+        self.source.setText(f"{self._source}  ·  {hidden} more" if hidden else self._source)
 
     def text(self) -> str:
         return f"{self.body.text()} {self.source.text()}"
@@ -461,6 +511,7 @@ class OverlayWindow(QWidget):
         bottom.addWidget(self._grip)
         root.addSpacing(SPACE.xs)
         root.addLayout(bottom)
+        self._sync_minimum_height()
         self._render()
 
     def _build_meta(self) -> QHBoxLayout:
@@ -490,6 +541,29 @@ class OverlayWindow(QWidget):
         for widget in (self._dot, self._status, self._slide, self._missed_pill, self._privacy):
             widget.setFixedHeight(height)
 
+    def _sync_minimum_height(self) -> None:
+        """Never smaller than the status row, a one-line summary and the progress."""
+        root = self.layout()
+        if root is None:
+            return
+        margins = root.contentsMargins()
+        self._ghost.set_content(("Sample",), "Local summary")
+        self._ghost.set_max_lines(1)
+        ghost = self._ghost.height_for(300)
+        self._ghost.set_content((), "")
+        self._ghost.set_max_lines(None)
+        rows = self._dot.height() if self._dot.height() > 0 else self._dot.sizeHint().height()
+        height = (
+            margins.top()
+            + margins.bottom()
+            + rows
+            + ghost
+            + self._progress.height()
+            + 2 * root.spacing()
+            + SPACE.xs
+        )
+        self.setMinimumSize(300 + 2 * SHADOW_PX, max(104 + 2 * SHADOW_PX, height))
+
     def _build_ghost(self) -> GhostCard:
         self._ghost = GhostCard(self._px(TYPE.overlay_next))
         self._ghost.setVisible(False)
@@ -518,6 +592,7 @@ class OverlayWindow(QWidget):
         self._ghost.set_px(self._px(TYPE.overlay_next))
         self._current.setFont(ui_font(self._px(TYPE.overlay_current), QFont.Weight.DemiBold))
         self._current.set_limits(self._px(TYPE.overlay_current), self._px(TYPE.overlay_current_min))
+        self._sync_minimum_height()
 
     # ------------------------------------------------------------------ public API
 
@@ -593,10 +668,8 @@ class OverlayWindow(QWidget):
         paused = state.indicator is Indicator.PAUSED
         _tinted(self._current, OVERLAY.text_secondary if paused else OVERLAY.text)
         self._next.setText(f"Next  ·  {state.upcoming}" if state.upcoming else "")
-        self._next.setVisible(not options.compact)
         self._missed_pill.set_items(state.missed)
         self._missed_pill.setVisible(state.missed_count > 0)
-        self._privacy.setVisible(not options.compact or "Cloud" in options.privacy_label)
         self._progress.set_progress(state.slide_number, state.slide_count, state.script_progress)
 
         detail = ""
@@ -605,10 +678,9 @@ class OverlayWindow(QWidget):
         elif not options.compact and options.rehearsal and state.transcript:
             detail = f"Heard: “…{state.transcript.strip()}”"
         self._details.setText(detail)
-        self._details.setVisible(bool(detail))
         if state.ghost_lines:
-            lines = "<br>".join(f"↩ {html.escape(line)}" for line in state.ghost_lines)
-            self._ghost.set_content(lines, f"{state.ghost_provider} summary")
+            self._ghost.set_content(state.ghost_lines, f"{state.ghost_provider} summary")
+        self._fit_rows()
 
     def _ease_in_current(self) -> None:
         """Set new text at once, then let it rise from soft to full strength."""
@@ -621,16 +693,77 @@ class OverlayWindow(QWidget):
         else:
             self._current_fx.setEnabled(False)
 
-    def _fit_ghost(self) -> None:
-        """Give the ghost card the height its text needs; the current point yields."""
-        layout = self._ghost.layout()
-        if layout is not None:
-            width = max(1, round(self.card_rect().width()) - 2 * SPACE.xl)
-            self._ghost.setFixedHeight(layout.totalHeightForWidth(width))
+    def _fit_rows(self) -> None:
+        """Show every row that fits the card, dropping the least useful first.
+
+        The card keeps the size the presenter gave it, so rows must give way
+        rather than draw over each other: first the "Heard" line, then the next
+        point, then the summary narrows to one row per line and finally to a
+        single line. The current point shrinks its font down to its minimum; in
+        the smallest overlay the summary takes its place until it fades.
+        """
+        self._fit_status_row()
+        self._current.setVisible(True)
+        self._next.setVisible(not self._options.compact and bool(self._next.full_text()))
+        self._details.setVisible(bool(self._details.full_text()))
+        width = max(1, round(self.card_rect().width()) - 2 * SPACE.xl)
+        ghost = self._ghost.isVisible()
+        if ghost:
+            self._ghost.set_max_lines(None)
+            self._ghost.setFixedHeight(self._ghost.height_for(width))
+        steps: list[Callable[[], None]] = [
+            lambda: self._details.setVisible(False),
+            lambda: self._next.setVisible(False),
+        ]
+        if ghost:
+            steps += [
+                lambda: self._narrow_ghost(width, self._ghost.line_count),
+                lambda: self._narrow_ghost(width, 1),
+                lambda: self._current.setVisible(False),
+            ]
+        for step in steps:
+            if self._rows_fit():
+                return
+            step()
+
+    def _fit_status_row(self) -> None:
+        """Drop "Local only", then the slide number, before anything gets clipped.
+
+        A cloud label is never dropped: sending speech off the machine must
+        stay visible.
+        """
+        cloud = "Cloud" in self._options.privacy_label
+        self._privacy.setVisible(not self._options.compact or cloud)
+        self._slide.setVisible(True)
+        available = round(self.card_rect().width()) - 2 * SPACE.xl
+
+        def needed() -> int:
+            shown = [
+                w
+                for w in (self._dot, self._status, self._slide, self._missed_pill, self._privacy)
+                if not w.isHidden()
+            ]
+            return sum(w.sizeHint().width() for w in shown) + SPACE.sm * (len(shown) - 1)
+
+        if needed() > available and not cloud:
+            self._privacy.setVisible(False)
+        if needed() > available:
+            self._slide.setVisible(False)
+
+    def _narrow_ghost(self, width: int, lines: int) -> None:
+        self._ghost.set_max_lines(max(1, lines))
+        self._ghost.setFixedHeight(self._ghost.height_for(width))
+
+    def _rows_fit(self) -> bool:
+        layout = self.layout()
+        if layout is None:
+            return True
+        layout.invalidate()
+        return layout.minimumSize().height() <= self.height()
 
     def _show_ghost(self, seconds: float) -> None:
-        self._fit_ghost()
         self._ghost.setVisible(True)
+        self._fit_rows()
         self._ghost_timer.start(max(1, int(min(seconds, GHOST_VISIBLE_S) * 1000)))
         if self._options.reduced_motion:
             self._ghost_effect.setOpacity(1.0)
@@ -640,6 +773,7 @@ class OverlayWindow(QWidget):
     def _hide_ghost(self) -> None:
         self._ghost_timer.stop()
         self._ghost.setVisible(False)
+        self._fit_rows()
 
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt override
         painter = QPainter(self)
@@ -678,8 +812,7 @@ class OverlayWindow(QWidget):
 
     def resizeEvent(self, event: object) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)  # type: ignore[arg-type]
-        if self._ghost.isVisible():
-            self._fit_ghost()
+        self._fit_rows()
         if self.isVisible() and self._grip.underMouse():
             self._resize_commit.start()  # save once the resize settles, not per pixel
 
