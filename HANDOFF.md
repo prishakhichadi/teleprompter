@@ -24,7 +24,7 @@ core-logic coverage is 91 %.
 | 1 Foundation | Done | src layout, uv, ruff, mypy `--strict`, pytest, pre-commit, CI on 3 OSes; domain / services / adapters / UI layering; typed events; engine on worker threads; eval harness with a regression gate |
 | 2 Core features | Done | Import .pptx (with notes), .pdf, .docx, .md, .txt; must-say marking; PowerPoint/Keynote sync, key following, hotkeys; ghost presenter (local + Ollama/OpenAI/Anthropic, keys in keychain); reports (coverage, must-say, WPM, fillers, pauses, timeline), Markdown/PDF export, history; rehearsal vs live |
 | 3 UI | Done, then redesigned | Design tokens with contrast tests; calm overlay (drag, resize, snap, opacity, click-through, compact, persisted, reduced motion); home, review, preparing, live and report screens; settings with privacy indicator; onboarding (mic meter, model download, calibration, sample deck) |
-| 4 Ship | Prepared, not published | PyInstaller spec (built and self-tested on macOS arm64), draft-release workflow, update check, crash and usage consent; README, ARCHITECTURE, CONTRIBUTING, CHANGELOG, PRIVACY, MIT LICENSE, landing page, launch drafts |
+| 4 Ship | Prepared, not published | macOS app: icon, DMG, built and smoke-tested in CI on every push (Windows next); draft-release workflow, update check, crash and usage consent; README, ARCHITECTURE, CONTRIBUTING, CHANGELOG, PRIVACY, MIT LICENSE, landing page, launch drafts |
 
 ## Screenshots
 
@@ -86,7 +86,7 @@ All on an Apple M1 (8 GB), CPU only. Details and alternatives are in the ADRs.
 | Phrase end → overlay (mean / worst) | 2.3 s / 4.4 s | 0.86 s p50 / 1.09 s max |
 | Alerts on the recorded talks (prototype audit) | 18 for 3 real misses; 8 on a talk with none | not re-run on those recordings; see eval below |
 | Alert precision (labelled set) | ~8 % | 0.94 (slide sync) / 0.94 (speech only) |
-| Install footprint | ~1.2 GB venv (PyTorch) | ~300 MB macOS app bundle + ~275 MB models downloaded once |
+| Install footprint | ~1.2 GB venv (PyTorch) | 91 MB macOS DMG (245 MB installed) + ~275 MB models downloaded once |
 
 **Text eval** (`uv run python eval/run_eval.py`; six talks, two held-out decks)
 
@@ -245,6 +245,21 @@ beside their buttons.
 
 The session controller and onboarding now have flow tests with fakes for
 models, audio, slides and keys (coverage 81 % and 90 %, from 23 % and 66 %).
+
+## Installable macOS app
+
+`uv run --group package pyinstaller packaging/throughline.spec --noconfirm`
+builds `dist/Throughline.app`; `bash scripts/build_dmg.sh` wraps it in a DMG and
+`bash scripts/smoke_app.sh dist/Throughline.app/Contents/MacOS/Throughline`
+checks it. CI's "macOS app" job does all three on every push and keeps the DMG
+on the run for 14 days (Actions → the run → Artifacts). Nothing is published.
+
+Building it for real found three crashes that tests from a source checkout
+couldn't: the fonts failed to load inside the bundle, a speech library relaunched
+the app as a helper process, and the self-test never opened a window. All are
+fixed, and the smoke test now opens one. The app is unsigned, so Gatekeeper asks
+the user to approve it once (docs/install-unsigned.md). Tested on macOS 15 arm64
+only; the Intel build is in the release workflow but hasn't run yet.
 
 ## Owner to-do
 
