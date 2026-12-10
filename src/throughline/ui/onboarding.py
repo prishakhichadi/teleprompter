@@ -329,7 +329,7 @@ class Onboarding(QDialog):
             footer=_row(
                 label("Setup takes about two minutes.", "caption"),
                 None,
-                Button("Get started", lambda: self._go(1), variant="primary", size="lg"),
+                Button("Get started", lambda: self._go(1), variant="primary"),
             ),
         )
 
@@ -461,7 +461,12 @@ class Onboarding(QDialog):
             wrap=True,
         )
         body.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        head.addWidget(body)
+        body.setMaximumWidth(460)  # a comfortable measure, centred under the title
+        line = QHBoxLayout()
+        line.addStretch(1)
+        line.addWidget(body)
+        line.addStretch(1)
+        head.addLayout(line)
         holder = QWidget()
         holder.setLayout(head)
         return self._page(
