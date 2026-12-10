@@ -20,7 +20,7 @@ from throughline.ui.theme import current, manager
 from throughline.ui.tokens import MOTION, RADIUS, ThemeMode, mix
 
 if TYPE_CHECKING:
-    from PySide6.QtGui import QKeyEvent, QMouseEvent, QPaintEvent
+    from PySide6.QtGui import QKeyEvent, QMouseEvent, QPaintEvent, QResizeEvent
 
     from throughline.ui.tokens import Palette
 
@@ -85,6 +85,7 @@ def paint_slide(
     y = rect.top() + pad + used + bar_h * 2.2
     bar = QColor(p.text)
     bar.setAlphaF(0.12)
+    painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(bar)
     for i in range(lines):
         width = (rect.width() - 2 * pad) * (0.86 - 0.17 * (i % 3))
@@ -145,6 +146,9 @@ class SlideThumb(QWidget):
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
         return QSize(176, self.heightForWidth(176))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt override
+        self.setFixedHeight(self.heightForWidth(event.size().width()))
 
     def enterEvent(self, event: object) -> None:  # noqa: N802 - Qt override
         self._hover.to(1.0)

@@ -143,6 +143,9 @@ class SegmentedControl(QWidget):
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
         return QSize(round(self._segment_width() * len(self._options) + 6), 32)
 
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return self.sizeHint()
+
     def _index_at(self, x: float) -> int:
         index = int((x - 3) // self._segment_width())
         return max(0, min(len(self._options) - 1, index))
