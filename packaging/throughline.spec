@@ -33,11 +33,22 @@ if sys.platform == "win32":
 
 a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
-    pathex=[str(ROOT / "src")],
+    # stubs/ first: its tiny "av" stands in for PyAV (see stubs/av/__init__.py).
+    pathex=[str(ROOT / "packaging" / "stubs"), str(ROOT / "src")],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["tkinter", "torch", "matplotlib", "IPython", "PySide6.QtWebEngineCore"],
+    excludes=[
+        "tkinter",
+        "torch",
+        "matplotlib",
+        "IPython",
+        "PySide6.QtWebEngineCore",
+        # Development tools that optional imports would otherwise drag in.
+        "mypy",
+        "pytest",
+        "_pytest",
+    ],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
