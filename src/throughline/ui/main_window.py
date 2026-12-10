@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QMainWindow,
-    QProgressBar,
     QTextBrowser,
     QVBoxLayout,
     QWidget,
@@ -34,10 +33,11 @@ from throughline.services.factory import load_deck
 from throughline.services.history import SessionHistory
 from throughline.settings.model import Mode
 from throughline.slides.importers import SUPPORTED_SUFFIXES
-from throughline.ui.components import Card, LevelMeter, button, hstack, label
+from throughline.ui.components import button, hstack, label
 from throughline.ui.kit.feedback import ToastHost
 from throughline.ui.pages.editor import EditorPage
 from throughline.ui.pages.home import HomePage, file_exists
+from throughline.ui.pages.session import LivePage, PreparingPage
 from throughline.ui.session import SessionController
 from throughline.ui.shell import AnimatedStack, Sidebar
 from throughline.ui.tokens import SPACE
@@ -257,28 +257,11 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ preparing
 
-    def _build_preparing(self) -> QWidget:
-        self._prepare_title = label("Getting ready…", "title")
-        self._prepare_detail = label(
-            "The first run downloads two small models (about 275 MB). After that, Throughline "
-            "works offline.",
-            "muted",
-            wrap=True,
-        )
-        self._prepare_bar = QProgressBar()
-        self._prepare_bar.setRange(0, 100)
-        self._prepare_bar.setAccessibleName("Preparation progress")
-        self._prepare_step = label("", "caption")
-        self._prepare_retry = button("Try again", self.start_session)
-        self._prepare_retry.setVisible(False)
-        back = button("Back", self._cancel_preparation)
-        return page(
-            self._prepare_title,
-            self._prepare_detail,
-            self._prepare_bar,
-            self._prepare_step,
-            hstack(self._prepare_retry, back, stretch_last=True),
-        )
+    def _build_preparing(self) -> PreparingPage:
+        preparing = PreparingPage()
+        preparing.retry_requested.connect(self.start_session)
+        preparing.back_requested.connect(self._cancel_preparation)
+        return preparing
 
     def _current(self, sender: object) -> bool:
         """True when a signal comes from the live session, not an abandoned one."""
@@ -302,10 +285,7 @@ class MainWindow(QMainWindow):
             if self._session.started:
                 return  # a session is already running
             self._drop_session()
-        self._prepare_retry.setVisible(False)
-        self._prepare_title.setText("Getting ready…")
-        self._prepare_bar.setRange(0, 0)
-        self._prepare_step.setText("Loading the speech model")
+        self._preparing.show_loading("Loading the speech model")
         self._show(self._preparing)
         session = SessionController(
             self._deck,
@@ -329,21 +309,14 @@ class MainWindow(QMainWindow):
             self._settings = settings
 
     def _on_prepare_progress(self, model: str, fraction: float, detail: str) -> None:
-        if not self._current(self.sender()):
-            return
-        if fraction < 0:
-            self._prepare_bar.setRange(0, 0)
-        else:
-            self._prepare_bar.setRange(0, 100)
-            self._prepare_bar.setValue(round(fraction * 100))
-        self._prepare_step.setText(f"Downloading the {model.lower()} model: {detail}")
+        if self._current(self.sender()):
+            self._preparing.show_progress(model, fraction, detail)
 
     def _on_prepare_failed(self, message: str) -> None:
         if not self._current(self.sender()):
             return
         self._drop_session()
-        self._on_prepare_failed_text(message)
-        self._prepare_title.setText("Couldn't get ready")
+        self._on_prepare_failed_text(message, "Couldn't get ready")
 
     def _on_session_ready(self) -> None:
         if not self._current(self.sender()) or self._session is None:
@@ -354,49 +327,23 @@ class MainWindow(QMainWindow):
             self._drop_session()
             self._on_prepare_failed_text(exc.user_text())
             return
-        self._live_status.setText("Listening. Start presenting whenever you're ready.")
-        self._live_error.setVisible(False)
-        if self._session.hotkey_error:
-            self._live_error.setText(self._session.hotkey_error)
-            self._live_error.setVisible(True)
+        self._live.set_listening()
+        self._live.hint.setText("Start presenting whenever you're ready.")
+        self._live.set_mode(self._settings.mode is Mode.REHEARSAL)
+        self._live.set_hotkeys(self._settings.hotkeys)
+        self._live.show_error(self._session.hotkey_error or "")
         self._show(self._live)
 
     # ------------------------------------------------------------------ live
 
-    def _build_live(self) -> QWidget:
-        self._live_status = label("", "title", wrap=True)
-        self._live_slide = label("", "muted")
-        self._live_meter = LevelMeter()
-        self._live_quiet = label(
-            "We can't hear much. Move closer to the microphone or check the input in Settings.",
-            "caption",
-            wrap=True,
-        )
-        self._live_quiet.setVisible(False)
-        self._live_error = label("", "caption", wrap=True)
-        self._live_error.setVisible(False)
-        self._pause_button = button("Pause listening", self._toggle_pause)
-        controls = hstack(
-            button("◀ Previous slide", self._previous_slide),
-            button("Next slide ▶", self._next_slide),
-            self._pause_button,
-            button("Show/hide overlay", self._toggle_overlay),
-            stretch_last=True,
-        )
-        keys = self._settings.hotkeys
-        hint = label(
-            f"Hotkeys work while your slides have focus: next {keys.next_slide}, previous "
-            f"{keys.previous_slide}, pause {keys.pause_listening}, skip a point on purpose "
-            f"{keys.skip_point}, show/hide overlay {keys.toggle_overlay}. "
-            "Throughline also follows PowerPoint and Keynote slideshows automatically.",
-            "caption",
-            wrap=True,
-        )
-        stop = button("Finish and see report", self._stop_session, variant="primary")
-        card = Card()
-        for widget in (self._live_status, self._live_slide, self._live_meter, self._live_quiet):
-            card.body.addWidget(widget)
-        return page(card, controls, hint, self._live_error, hstack(None, stop))
+    def _build_live(self) -> LivePage:
+        live = LivePage(self._settings.hotkeys)
+        live.previous_requested.connect(self._previous_slide)
+        live.next_requested.connect(self._next_slide)
+        live.pause_requested.connect(self._toggle_pause)
+        live.overlay_requested.connect(self._toggle_overlay)
+        live.finish_requested.connect(self._stop_session)
+        return live
 
     def _previous_slide(self) -> None:
         if self._session is not None:
@@ -417,31 +364,26 @@ class MainWindow(QMainWindow):
     def _on_session_event(self, event: Event) -> None:
         if not self._current(self.sender()):
             return
+        live = self._live
         if isinstance(event, AudioLevel):
-            self._live_meter.set_rms(event.rms)
-            self._live_quiet.setVisible(self._live_meter.level < 0.15)
+            live.set_level(event.rms)
         elif isinstance(event, SlideChangedEvent) and self._deck is not None:
-            slide = self._deck.slides[event.slide_index] if self._deck.slides else None
-            self._live_slide.setText(
-                f"Slide {event.slide_index + 1} of {len(self._deck.slides)}"
-                + (f": {slide.title}" if slide and slide.title else "")
-            )
+            slides = self._deck.slides
+            slide = slides[event.slide_index] if slides else None
+            live.set_slide(event.slide_index + 1, len(slides), slide.title if slide else "")
         elif isinstance(event, EngineStateChanged):
             if event.state is EngineState.PAUSED:
-                self._live_status.setText("Paused. Throughline isn't listening.")
-                self._pause_button.setText("Resume listening")
+                live.set_paused()
             elif event.state is EngineState.LISTENING:
-                self._live_status.setText("Listening.")
-                self._pause_button.setText("Pause listening")
+                live.set_listening()
             elif event.state is EngineState.STOPPED:
-                self._live_status.setText("Building your report…")
+                live.set_finishing()
         elif isinstance(event, ErrorRaised):
-            self._live_error.setText(f"{event.message} {event.fix}")
-            self._live_error.setVisible(True)
+            live.show_error(f"{event.message} {event.fix}")
 
     def _stop_session(self) -> None:
         if self._session is not None:
-            self._live_status.setText("Finishing…")
+            self._live.set_finishing("Finishing up…")
             self._session.stop()
 
     # ------------------------------------------------------------------ report
@@ -461,12 +403,8 @@ class MainWindow(QMainWindow):
             label("Your report", "title"), self._report_view, actions, grow=self._report_view
         )
 
-    def _on_prepare_failed_text(self, message: str) -> None:
-        self._prepare_title.setText("Couldn't start")
-        self._prepare_bar.setRange(0, 100)
-        self._prepare_bar.setValue(0)
-        self._prepare_step.setText(message)
-        self._prepare_retry.setVisible(True)
+    def _on_prepare_failed_text(self, message: str, title: str = "Couldn't start") -> None:
+        self._preparing.show_error(title, message)
         self._show(self._preparing)
 
     def _on_session_finished(self, report: SessionReport) -> None:

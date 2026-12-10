@@ -240,3 +240,26 @@ def test_editor_rail_scrolls_to_a_slide_and_mode_relabels_start(qtbot) -> None:
     with qtbot.waitSignal(page.mode_changed):
         page.mode.set_current_index(1)
     assert page.start.text() == "Start presenting"
+
+
+def test_live_page_reflects_state_and_hotkeys(qtbot) -> None:
+    from throughline.settings.model import HotkeySettings
+    from throughline.ui.pages.session import LivePage, PreparingPage
+
+    live = LivePage(HotkeySettings())
+    qtbot.addWidget(live)
+    live.set_slide(1, 5, "Intro")
+    assert not live.previous.isEnabled()
+    assert live.slide.text() == "Slide 1 of 5 · Intro"
+    live.set_paused()
+    assert live.pause.text() == "Resume listening"
+    assert live.dot.state() == "paused"
+    live.set_listening()
+    assert live.pause.text() == "Pause listening"
+    live.set_hotkeys(HotkeySettings(next_slide="<ctrl>+n"))
+    preparing = PreparingPage()
+    qtbot.addWidget(preparing)
+    preparing.show_error("Couldn't start", "No microphone found.")
+    assert preparing.retry.isVisibleTo(preparing)
+    preparing.show_loading("Loading")
+    assert not preparing.retry.isVisibleTo(preparing)
