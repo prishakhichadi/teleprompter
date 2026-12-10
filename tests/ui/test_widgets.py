@@ -323,6 +323,29 @@ def test_report_page_shows_headline_charts_and_jumps(qtbot) -> None:
     assert not page.trend_card.isVisibleTo(page)
 
 
+def test_report_cards_keep_their_own_heights(qtbot) -> None:
+    """Cards used to be paired in rows, so a short card stretched to its neighbour."""
+    from tests.ui.demo import demo_report
+    from throughline.ui.pages.report import ReportPage
+
+    page = ReportPage()
+    qtbot.addWidget(page)
+    page.show_report(demo_report(), [], mode="rehearsal", animate=False)
+    page.resize(1240, 1400)
+    page.show()
+    qtbot.waitUntil(lambda: page.columns.is_wide)
+    for card in (page.fillers_card, page.tips_card):
+        assert card.height() <= card.sizeHint().height() + 1
+    assert page.fillers_card.height() < page.pace_card.height()
+    page.resize(700, 1400)
+    qtbot.waitUntil(lambda: not page.columns.is_wide)
+    tops = [
+        card.mapTo(page, card.rect().topLeft()).y()
+        for card in (page.coverage_card, page.missed_card, page.pace_card, page.fillers_card)
+    ]
+    assert tops == sorted(tops)
+
+
 def test_onboarding_steps_and_finish(qtbot, monkeypatch, tmp_path) -> None:
     from throughline.paths import AppPaths
     from throughline.ui import onboarding as module

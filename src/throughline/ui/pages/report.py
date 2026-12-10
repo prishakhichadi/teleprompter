@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import zip_longest
 from typing import TYPE_CHECKING, Final
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -148,17 +149,32 @@ class _StatGrid(QWidget):
 
 
 class _Columns(QWidget):
-    """Two cards side by side when there's room, stacked when there isn't."""
+    """Cards in two columns that each stack at their own heights, so a short card
+    never stretches to match its neighbour. Below ``TWO_COLUMN_PX`` they form
+    one column, alternating left and right so the reading order holds."""
 
-    def __init__(self, left: QWidget, right: QWidget) -> None:
+    def __init__(self, left: Sequence[QWidget], right: Sequence[QWidget]) -> None:
         super().__init__()
-        self._left, self._right = left, right
-        self._grid = QGridLayout(self)
-        self._grid.setContentsMargins(0, 0, 0, 0)
-        self._grid.setHorizontalSpacing(SPACE.lg)
-        self._grid.setVerticalSpacing(SPACE.lg)
+        self._left, self._right = list(left), list(right)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(SPACE.lg)
+        self._holders: list[QWidget] = []
+        self._columns: list[QVBoxLayout] = []
+        for _ in range(2):
+            holder = QWidget()
+            column = QVBoxLayout(holder)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(SPACE.lg)
+            row.addWidget(holder, 1, Qt.AlignmentFlag.AlignTop)
+            self._holders.append(holder)
+            self._columns.append(column)
         self._wide: bool | None = None
         self._place(True)
+
+    @property
+    def is_wide(self) -> bool:
+        return bool(self._wide)
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)
@@ -168,17 +184,18 @@ class _Columns(QWidget):
         if wide == self._wide:
             return
         self._wide = wide
-        self._grid.removeWidget(self._left)
-        self._grid.removeWidget(self._right)
+        for column in self._columns:
+            while column.count():
+                column.takeAt(0)
         if wide:
-            self._grid.addWidget(self._left, 0, 0)
-            self._grid.addWidget(self._right, 0, 1)
-            self._grid.setColumnStretch(0, 1)
-            self._grid.setColumnStretch(1, 1)
+            groups = [self._left, self._right]
         else:
-            self._grid.addWidget(self._left, 0, 0)
-            self._grid.addWidget(self._right, 1, 0)
-            self._grid.setColumnStretch(1, 0)
+            pairs = zip_longest(self._left, self._right)
+            groups = [[card for pair in pairs for card in pair if card is not None], []]
+        for column, cards in zip(self._columns, groups, strict=True):
+            for card in cards:
+                column.addWidget(card)
+        self._holders[1].setVisible(wide)
 
 
 def _section(title: str, subtitle: str = "") -> tuple[Card, QVBoxLayout]:
@@ -257,7 +274,6 @@ class ReportPage(ScrollPage):
         self.missed_empty = label("Nothing slipped. Every point landed.", "secondary")
         missed.addWidget(self.missed_empty)
         missed.addStretch(1)
-        self.body.addWidget(_Columns(self.coverage_card, self.missed_card))
 
         self.pace_card, pace = _section(
             "Pace",
@@ -279,7 +295,6 @@ class ReportPage(ScrollPage):
         self.fillers_empty = label("No filler words. Clean delivery.", "secondary")
         fillers.addWidget(self.fillers_empty)
         fillers.addStretch(1)
-        self.body.addWidget(_Columns(self.pace_card, self.fillers_card))
 
         self.tips_card, tips = _section("For next time")
         self.tips_list = QVBoxLayout()
@@ -299,7 +314,11 @@ class ReportPage(ScrollPage):
         )
         trend.addWidget(self.trend)
         trend.addStretch(1)
-        self.body.addWidget(_Columns(self.tips_card, self.trend_card))
+        self.columns = _Columns(
+            [self.coverage_card, self.pace_card, self.tips_card],
+            [self.missed_card, self.fillers_card, self.trend_card],
+        )
+        self.body.addWidget(self.columns)
         self.body.addStretch(1)
         self._report: SessionReport | None = None
 
