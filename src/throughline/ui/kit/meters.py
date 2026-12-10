@@ -50,6 +50,7 @@ class MicVisualizer(QWidget):
         self._level = 0.0
         self._display = 0.0
         self._color = color
+        self._active = True
         self.setFixedHeight(height)
         self.setMinimumWidth(bars * 5)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -66,6 +67,14 @@ class MicVisualizer(QWidget):
     @property
     def level(self) -> float:
         return self._level
+
+    def set_active(self, active: bool) -> None:
+        """Inactive (paused) bars are drawn muted, so a paused mic never looks live."""
+        self._active = active
+        self.update()
+
+    def is_active(self) -> bool:
+        return self._active
 
     @property
     def display_level(self) -> float:
@@ -101,8 +110,9 @@ class MicVisualizer(QWidget):
         for i, value in enumerate(self._history):
             age = i / max(1, count - 1)
             height = max(bar_w, value * (self.height() - 4))
-            color = QColor(accent if value >= QUIET_LEVEL else quiet)
-            color.setAlphaF((0.25 + 0.75 * age) * (1.0 if value >= QUIET_LEVEL else 0.22))
+            loud = self._active and value >= QUIET_LEVEL
+            color = QColor(accent if loud else quiet)
+            color.setAlphaF((0.25 + 0.75 * age) * (1.0 if loud else 0.22))
             painter.setBrush(color)
             x = i * slot + (slot - bar_w) / 2
             painter.drawRoundedRect(

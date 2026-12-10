@@ -232,6 +232,7 @@ class LivePage(ScrollPage):
 
     def set_listening(self) -> None:
         self.dot.set_state("listening")
+        self.meter.set_active(True)
         self.status.setText("Listening")
         self.hint.setText("Throughline is following along. Speak naturally.")
         self.pause.setText("Pause listening")
@@ -239,6 +240,7 @@ class LivePage(ScrollPage):
 
     def set_paused(self) -> None:
         self.dot.set_state("paused")
+        self.meter.set_active(False)
         self.status.setText("Paused")
         self.hint.setText("Throughline isn't listening. Resume when you're ready.")
         self.pause.setText("Resume listening")
@@ -246,6 +248,7 @@ class LivePage(ScrollPage):
 
     def set_finishing(self, text: str = "Building your report…") -> None:
         self.dot.set_state("idle")
+        self.meter.set_active(False)
         self.status.setText("Wrapping up")
         self.hint.setText(text)
 

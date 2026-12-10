@@ -39,3 +39,13 @@ def test_breathing_dot_holds_still_with_reduced_motion(qtbot) -> None:
         assert not dot.is_animating()
     finally:
         set_reduced_motion(False)
+
+
+def test_visualizer_can_be_muted_while_paused(qtbot) -> None:
+    from throughline.ui.kit.meters import MicVisualizer
+
+    meter = MicVisualizer(8)
+    qtbot.addWidget(meter)
+    assert meter.is_active()
+    meter.set_active(False)
+    assert not meter.is_active()
