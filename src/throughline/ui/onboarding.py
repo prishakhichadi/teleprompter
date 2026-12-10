@@ -606,7 +606,7 @@ class Onboarding(QDialog):
             except ThroughlineError as exc:
                 self._calibration_done.emit(exc.user_text())
             except Exception:
-                logger.exception("Calibration failed")
+                logger.exception("Calibration didn't finish")
                 self._calibration_done.emit("Calibration didn't work this time. You can skip it.")
 
         threading.Thread(target=work, name="calibrate", daemon=True).start()

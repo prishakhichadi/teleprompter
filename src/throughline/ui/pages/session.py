@@ -172,7 +172,7 @@ class LivePage(ScrollPage):
         actions = QHBoxLayout()
         actions.setSpacing(SPACE.sm)
         self.pause = Button("Pause listening", self.pause_requested.emit, icon="pause")
-        self.overlay = Button("Show or hide overlay", self.overlay_requested.emit, icon="eye")
+        self.overlay = Button("Show or hide the overlay", self.overlay_requested.emit, icon="eye")
         self.finish = Button(
             "Finish and see report", self.finish_requested.emit, variant="primary", icon="flag"
         )
@@ -203,7 +203,7 @@ class LivePage(ScrollPage):
                 ("next_slide", "Next slide"),
                 ("previous_slide", "Previous slide"),
                 ("pause_listening", "Pause or resume"),
-                ("toggle_overlay", "Show or hide overlay"),
+                ("toggle_overlay", "Show or hide the overlay"),
                 ("skip_point", "Skip a point on purpose"),
             )
         ):

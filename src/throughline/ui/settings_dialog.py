@@ -70,7 +70,10 @@ _HOTKEYS: Final = {
     "next_slide": ("Next slide", "Move Throughline to the next slide."),
     "previous_slide": ("Previous slide", "Go back one slide."),
     "pause_listening": ("Pause or resume", "Stop listening for a moment, then pick up again."),
-    "toggle_overlay": ("Show or hide overlay", "Also the way to reach it in click-through mode."),
+    "toggle_overlay": (
+        "Show or hide the overlay",
+        "Also the way to reach it in click-through mode.",
+    ),
     "skip_point": ("Skip a point on purpose", "Tell Throughline you left it out deliberately."),
 }
 

@@ -286,7 +286,7 @@ class HomePage(ScrollPage):
     def __init__(self) -> None:
         super().__init__(1080)
         self._header_actions: list[QWidget] = [
-            Button("Try the sample", self.sample_requested.emit, icon="play"),
+            Button("Try the sample deck", self.sample_requested.emit, icon="play"),
             Button(
                 "New presentation",
                 self.new_requested.emit,

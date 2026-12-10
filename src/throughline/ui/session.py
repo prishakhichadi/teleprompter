@@ -126,8 +126,8 @@ class SessionController(QObject):
             except Exception:
                 logger.exception("Preparing the session failed")
                 self.failed.emit(
-                    "Something went wrong while getting ready. Please try again; "
-                    "if it keeps happening, use Send feedback to tell us."
+                    "Something went wrong while getting ready. Try again, and if it "
+                    "keeps happening, tell us with Send feedback."
                 )
                 return
             self._prepared.emit(pipeline)

@@ -196,7 +196,7 @@ class MainWindow(QMainWindow):
             )
             commands.append(
                 Command(
-                    "Paste a separate script…",
+                    "Paste a script…",
                     self._review.open_script_dialog,
                     "clipboard-paste",
                     "Script",
