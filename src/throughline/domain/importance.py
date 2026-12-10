@@ -9,6 +9,8 @@ for. Signals, in order of strength:
 3. Emphasis cues ("the key point", "remember", "we recommend", an ask).
 4. Concrete facts: numbers, percentages, money, units.
 5. Phatic phrases (greetings, thanks, "any questions?") are low importance.
+6. Section labels ("Integration", "Shadow becomes known through") are low
+   importance: they head the points below them, which carry the content.
 """
 
 from __future__ import annotations
@@ -36,6 +38,9 @@ _FACT_PATTERN: Final = re.compile(
     r"twofold|threefold|ten|twenty|thirty|fifty)\b",
     re.IGNORECASE,
 )
+_LEAD_IN_ENDINGS: Final = frozenset(
+    "through of to by with and or for from in on as like include includes including such".split()
+)
 _WORD_BOUNDARY_CUES: Final = tuple(
     re.compile(rf"\b{re.escape(cue)}\b", re.IGNORECASE) for cue in _EMPHASIS_CUES
 )
@@ -53,6 +58,8 @@ class ImportanceWeights:
     short_penalty: float = 0.1
     phatic_score: float = 0.1
     short_threshold_words: int = 3
+    label_score: float = 0.25
+    label_max_words: int = 2
 
 
 DEFAULT_WEIGHTS: Final = ImportanceWeights()
@@ -70,16 +77,38 @@ def score_importance(
     if _PHATIC_PATTERNS.match(stripped):
         return weights.phatic_score
 
+    has_fact = bool(_FACT_PATTERN.search(stripped))
+    has_emphasis = any(pattern.search(stripped) for pattern in _WORD_BOUNDARY_CUES)
+    if not (has_fact or has_emphasis) and _is_label(stripped, weights.label_max_words):
+        return weights.label_score
+
     score = weights.base
     if echoed_on_slide:
         score += weights.on_slide
     words = content_words(stripped)
     if title and words & content_words(title):
         score += weights.matches_title
-    if any(pattern.search(stripped) for pattern in _WORD_BOUNDARY_CUES):
+    if has_emphasis:
         score += weights.emphasis
-    if _FACT_PATTERN.search(stripped):
+    if has_fact:
         score += weights.fact
     if len(words) <= weights.short_threshold_words:
         score -= weights.short_penalty
     return max(0.0, min(1.0, score))
+
+
+def _is_label(text: str, max_words: int) -> bool:
+    """A heading or lead-in rather than a statement.
+
+    A colon or a dangling "through"/"of"/"such as" introduces what follows; a
+    very short line without a full stop names a section. Bullets in lecture
+    decks often drop the full stop, so only the shortest lines count.
+    """
+    if text.endswith(":"):
+        return True
+    if text.endswith((".", "!", "?", "…")):
+        return False
+    words = text.split()
+    if not words:
+        return False
+    return words[-1].lower().strip(",;") in _LEAD_IN_ENDINGS or len(words) <= max_words

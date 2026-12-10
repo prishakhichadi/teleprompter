@@ -1,6 +1,7 @@
 import pytest
 
 from throughline.domain.importance import score_importance
+from throughline.domain.model import NORMAL_IMPORTANCE
 from throughline.domain.text import content_words, lexical_overlap, stem, tokenize
 
 
@@ -53,3 +54,19 @@ def test_slide_echo_and_facts_raise_importance() -> None:
 def test_score_is_clamped() -> None:
     text = "The key point: we must remember 90% cost cuts, I am asking for it"
     assert score_importance(text, echoed_on_slide=True, title="cost cuts") <= 1.0
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Integration", "Collective projection", "Shadow becomes known through", "Causes include:"],
+)
+def test_section_labels_and_lead_ins_are_low_importance(label: str) -> None:
+    score = score_importance(label, echoed_on_slide=True, title="The shadow and integration")
+    assert score < NORMAL_IMPORTANCE
+
+
+@pytest.mark.parametrize(
+    "point", ["Water from roots", "Revenue up 40%", "Remember this", "Projection."]
+)
+def test_terse_statements_are_not_labels(point: str) -> None:
+    assert score_importance(point, echoed_on_slide=True) >= NORMAL_IMPORTANCE
