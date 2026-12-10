@@ -16,6 +16,7 @@ from throughline.services.crash import CrashReporter, issue_url
 from throughline.services.telemetry import Telemetry
 from throughline.settings.store import SettingsStore
 from throughline.ui.assets import load_fonts
+from throughline.ui.motion import set_reduced_motion
 from throughline.ui.platform import prefers_reduced_motion
 from throughline.ui.theme import manager
 from throughline.ui.tokens import ThemeMode
@@ -47,6 +48,8 @@ def run(paths: AppPaths, argv: list[str]) -> int:
     load_fonts()
     app.setWindowIcon(QIcon.fromTheme("audio-input-microphone"))
     app.setStyle("Fusion")  # identical widget metrics on every OS; the theme does the rest
+    reduced_motion = prefers_reduced_motion()
+    set_reduced_motion(reduced_motion)  # every animation in the kit checks this
     manager().apply(app, system_theme())
     QGuiApplication.styleHints().colorSchemeChanged.connect(
         lambda _scheme: manager().apply(app, system_theme())
@@ -60,7 +63,6 @@ def run(paths: AppPaths, argv: list[str]) -> int:
         paths.data / "usage-queue.jsonl", enabled=settings.privacy.usage_analytics
     )
     telemetry.track("app_started", version=__version__)
-    reduced_motion = prefers_reduced_motion()
 
     from throughline.ui.main_window import MainWindow, sample_deck_path
 
