@@ -180,17 +180,38 @@ def test_settings_dialog_round_trip(qtbot) -> None:
 
 
 def test_settings_dialog_blocks_english_model_for_other_language(qtbot, monkeypatch) -> None:
-    from PySide6.QtWidgets import QMessageBox
-
+    from throughline.ui.kit.feedback import Dialog
     from throughline.ui.settings_dialog import SettingsDialog
 
-    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    shown = []
+    monkeypatch.setattr(Dialog, "inform", lambda *args, **kwargs: shown.append(args))
     dialog = SettingsDialog(Settings())
     qtbot.addWidget(dialog)
     dialog._language.setCurrentIndex(dialog._language.findData("es"))
     dialog._save()
+    assert shown
     assert dialog.result() == 0
     assert dialog.result_settings().speech.language == "en"
+
+
+def test_settings_search_filters_rows_and_preview_follows_overlay(qtbot) -> None:
+    from throughline.ui.settings_dialog import SettingsDialog
+
+    dialog = SettingsDialog(Settings())
+    qtbot.addWidget(dialog)
+    dialog.search.setText("opacity")
+    visible = [s.key for s in dialog.sections if s.isVisibleTo(dialog)]
+    assert visible == ["overlay"]
+    overlay = dialog.sections[2]
+    assert [r.title_text for r in overlay.rows if r.isVisibleTo(dialog)] == ["Opacity"]
+    dialog.search.setText("zzz no such thing")
+    assert dialog.no_results.isVisibleTo(dialog)
+    dialog.search.setText("")
+    assert all(s.isVisibleTo(dialog) for s in dialog.sections)
+    dialog._opacity.setValue(50)
+    dialog._compact.setChecked(True)
+    assert dialog.preview.opacity == 0.5
+    assert dialog.preview.compact
 
 
 def test_home_shows_decks_from_history(qtbot, app_env, tmp_path) -> None:
