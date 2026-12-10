@@ -56,3 +56,25 @@ def prepare_keyboard_listeners() -> bool:
     # Re-read on every call, so a layout switched between sessions is picked up.
     keyboard.keycode_context = cached_layout
     return True
+
+
+ACCESS_NEEDED = (
+    "Global hotkeys need permission: in System Settings, open Privacy & Security, then "
+    "Accessibility, and turn on Throughline (or the app you started it from). Then start "
+    "a new session."
+)
+
+
+def keyboard_access_allowed() -> bool:
+    """False on macOS when the app may not watch the keyboard.
+
+    pynput then starts but never hears a key, and only says so in the log.
+    """
+    if sys.platform != "darwin":
+        return True
+    try:
+        services: Any = importlib.import_module("HIServices")
+        return bool(services.AXIsProcessTrusted())
+    except Exception:
+        logger.warning("Couldn't check keyboard access", exc_info=True)
+        return True  # unknown: let pynput try

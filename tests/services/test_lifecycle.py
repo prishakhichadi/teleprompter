@@ -145,7 +145,11 @@ def _actions() -> HotkeyActions:
 def test_global_hotkeys_start_stop_and_invalid(monkeypatch) -> None:
     from pynput import keyboard
 
+    from throughline.services import hotkeys as hotkeys_module
     from throughline.services.hotkeys import GlobalHotkeys
+
+    # Whether this machine lets the test runner watch the keyboard is beside the point.
+    monkeypatch.setattr(hotkeys_module, "keyboard_access_allowed", lambda: True)
 
     monkeypatch.setattr(keyboard, "GlobalHotKeys", _FakeListener)
     hotkeys = GlobalHotkeys(HotkeySettings(), _actions())
@@ -161,7 +165,11 @@ def test_global_hotkeys_start_stop_and_invalid(monkeypatch) -> None:
 def test_global_hotkeys_report_unavailable_backend(monkeypatch) -> None:
     from pynput import keyboard
 
+    from throughline.services import hotkeys as hotkeys_module
     from throughline.services.hotkeys import GlobalHotkeys
+
+    # Whether this machine lets the test runner watch the keyboard is beside the point.
+    monkeypatch.setattr(hotkeys_module, "keyboard_access_allowed", lambda: True)
 
     def explode(mapping):  # type: ignore[no-untyped-def]
         raise RuntimeError("no display")

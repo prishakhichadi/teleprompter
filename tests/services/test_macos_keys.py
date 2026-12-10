@@ -6,7 +6,11 @@ import threading
 import types
 from typing import TYPE_CHECKING
 
-from throughline.services.macos_keys import prepare_keyboard_listeners
+from throughline.services.macos_keys import (
+    ACCESS_NEEDED,
+    keyboard_access_allowed,
+    prepare_keyboard_listeners,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -82,3 +86,35 @@ def test_a_failed_layout_lookup_means_no_listener(monkeypatch: pytest.MonkeyPatc
 
     assert not prepare_keyboard_listeners()
     assert keyboard.keycode_context is original
+
+
+def test_keyboard_access_follows_the_accessibility_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    services = types.ModuleType("HIServices")
+    trusted = [False]
+    services.AXIsProcessTrusted = lambda: trusted[0]  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "HIServices", services)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert not keyboard_access_allowed()
+    trusted[0] = True
+    assert keyboard_access_allowed()
+    monkeypatch.setattr(sys, "platform", "win32")
+    trusted[0] = False
+    assert keyboard_access_allowed()
+
+
+def test_hotkeys_explain_missing_keyboard_access(monkeypatch: pytest.MonkeyPatch) -> None:
+    from throughline.services import hotkeys
+    from throughline.settings.model import HotkeySettings
+
+    monkeypatch.setattr(hotkeys, "keyboard_access_allowed", lambda: False)
+
+    def nothing() -> None:
+        return None
+
+    service = hotkeys.GlobalHotkeys(
+        HotkeySettings(), hotkeys.HotkeyActions(nothing, nothing, nothing, nothing, nothing)
+    )
+    assert not service.start()
+    assert service.error == ACCESS_NEEDED
