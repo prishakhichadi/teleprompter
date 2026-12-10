@@ -32,6 +32,7 @@ if TYPE_CHECKING:
 
 MAX_RESULTS: Final = 9
 ROW_HEIGHT: Final = 40
+MAX_LIST_HEIGHT: Final = 400
 
 
 @dataclass(frozen=True)
@@ -184,14 +185,14 @@ class CommandPalette(QDialog):
         layout.addWidget(self.search)
         self._list_box = QWidget()
         self._list = QVBoxLayout(self._list_box)
-        self._list.setContentsMargins(0, 0, 0, 0)
+        self._list.setContentsMargins(0, 0, SPACE.sm, 0)  # clear of the scrollbar
         self._list.setSpacing(0)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(self._list_box)
-        scroll.setFixedHeight(MAX_RESULTS * ROW_HEIGHT + SPACE.lg * 2)
+        self._scroll = scroll
         self._list_box.setObjectName("scroll-body")
         layout.addWidget(scroll)
         self.empty = label("Nothing matches. Try fewer letters.", "secondary")
@@ -248,8 +249,26 @@ class CommandPalette(QDialog):
             self._rows.append(row)
             self._list.addWidget(row)
         self._list.addStretch(1)
+        self._fit_list()
         self.empty.setVisible(not ranked)
         self._select(0)
+
+    def _fit_list(self) -> None:
+        """As tall as the results, up to a cap that always ends on a whole row."""
+        height = 0
+        last_heading = 0
+        for i in range(self._list.count()):
+            widget = self._list.itemAt(i).widget()  # type: ignore[union-attr]
+            if widget is None:
+                continue
+            step = widget.sizeHint().height()
+            if height + step > MAX_LIST_HEIGHT:
+                break
+            height += step
+            last_heading = 0 if isinstance(widget, _Row) else step
+        height -= last_heading  # never end the visible list on a lone group heading
+        self._scroll.setFixedHeight(height)
+        self._scroll.setVisible(height > 0)
 
     def _choose(self, row: _Row) -> None:
         self._select(self._rows.index(row))

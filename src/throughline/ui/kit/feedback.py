@@ -229,7 +229,7 @@ class _Scrim(QWidget):
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt override
         painter = QPainter(self)
         dim = QColor(0, 0, 0)
-        dim.setAlphaF((0.45 if manager().mode is ThemeMode.DARK else 0.18) * self._alpha.value)
+        dim.setAlphaF((0.55 if manager().mode is ThemeMode.DARK else 0.32) * self._alpha.value)
         painter.fillRect(self.rect(), dim)
 
 
