@@ -59,7 +59,8 @@ exe = EXE(
     exclude_binaries=True,
     name=APP_NAME,
     console=False,
-    icon=None,
+    # Rendered by scripts/build_icons.py; Windows reads the .ico from the exe.
+    icon=str(ROOT / "packaging" / "icons" / "Throughline.ico"),
 )
 coll = COLLECT(exe, a.binaries, a.datas, name=APP_NAME)
 
@@ -67,6 +68,7 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name=f"{APP_NAME}.app",
+        icon=str(ROOT / "packaging" / "icons" / "Throughline.icns"),
         bundle_identifier="io.github.prishakhichadi.throughline",
         version=VERSION,
         info_plist={
