@@ -15,6 +15,7 @@ from PySide6.QtGui import (
     QRadialGradient,
 )
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -43,7 +44,7 @@ from throughline.ui.tokens import (
 )
 
 if TYPE_CHECKING:
-    from PySide6.QtGui import QKeyEvent, QMouseEvent, QPaintEvent
+    from PySide6.QtGui import QKeyEvent, QMouseEvent, QPaintEvent, QResizeEvent
 
 SIDEBAR_WIDTH: Final = 228
 
@@ -385,9 +386,10 @@ class PageHeader(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(SPACE.lg)
+        self._row = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self._row.setContentsMargins(0, 0, 0, 0)
+        self._row.setSpacing(SPACE.lg)
+        row = self._row
         text = QVBoxLayout()
         text.setSpacing(SPACE.xs)
         self.eyebrow = label(eyebrow, "micro")
@@ -404,8 +406,34 @@ class PageHeader(QWidget):
         self.subtitle.setVisible(bool(subtitle))
         text.addWidget(self.subtitle)
         row.addLayout(text, 1)
+        self.action_bar = QWidget()
+        buttons = QHBoxLayout(self.action_bar)
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setSpacing(SPACE.sm)
         for action in actions or []:
-            row.addWidget(action, 0, Qt.AlignmentFlag.AlignBottom)
+            buttons.addWidget(action)
+        self.action_bar.setVisible(bool(actions))
+        row.addWidget(self.action_bar, 0, Qt.AlignmentFlag.AlignBottom)
+        self._stacked = False
+
+    @property
+    def stacked(self) -> bool:
+        return self._stacked
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        # Beside the title, buttons left a narrow window's title a thin column
+        # that wrapped every word. Put them under it once they'd take over a third.
+        stacked = self.action_bar.sizeHint().width() > event.size().width() / 3
+        if stacked != self._stacked:
+            self._stacked = stacked
+            self._row.setDirection(
+                QBoxLayout.Direction.TopToBottom if stacked else QBoxLayout.Direction.LeftToRight
+            )
+            self._row.setAlignment(
+                self.action_bar,
+                Qt.AlignmentFlag.AlignLeft if stacked else Qt.AlignmentFlag.AlignBottom,
+            )
 
     def set_title(self, title: str) -> None:
         self.title.setText(title)

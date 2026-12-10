@@ -433,3 +433,21 @@ def test_overlay_rows_never_overlap_when_a_summary_appears(qtbot, size) -> None:
     assert overlay._missed_pill in status
     for widget in status:  # nothing in the status row is cut off
         assert widget.width() >= widget.sizeHint().width(), widget
+
+
+def test_page_header_puts_buttons_under_a_narrow_title(qtbot) -> None:
+    """Beside the title, buttons squeezed a narrow window's title into a thin column."""
+    from throughline.ui.kit.buttons import Button
+    from throughline.ui.shell import PageHeader
+
+    header = PageHeader(
+        "Cooler Cities with Street Trees",
+        actions=[Button("Export"), Button("Rehearse again", variant="primary")],
+    )
+    qtbot.addWidget(header)
+    header.resize(1000, 120)
+    header.show()
+    qtbot.waitUntil(lambda: not header.stacked)
+    header.resize(600, 200)
+    qtbot.waitUntil(lambda: header.stacked)
+    assert header.action_bar.y() > header.title.y()
