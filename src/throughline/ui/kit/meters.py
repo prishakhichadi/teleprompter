@@ -16,6 +16,8 @@ from throughline.ui.theme import current, manager
 from throughline.ui.tokens import MOTION
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from PySide6.QtGui import QPaintEvent
 
 QUIET_LEVEL: Final = 0.15
@@ -113,7 +115,8 @@ class BreathingDot(QWidget):
 
     States: ``listening`` (teal, breathing), ``paused`` (muted, still),
     ``attention`` (amber, still) and ``idle`` (muted, still). With reduced
-    motion the halo stays at a fixed size.
+    motion the halo stays at a fixed size. ``tones`` overrides the colour per
+    state, for surfaces like the overlay that keep their own palette.
     """
 
     STATES: Final = ("listening", "paused", "attention", "idle")
@@ -124,11 +127,13 @@ class BreathingDot(QWidget):
         *,
         size: int = 18,
         color: str | None = None,
+        tones: Mapping[str, str] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._state = state
         self._color = color
+        self._tones = dict(tones or {})
         self._level = 0.0
         self._start = time.monotonic()
         self.setFixedSize(size, size)
@@ -173,7 +178,7 @@ class BreathingDot(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        tone = {
+        tone = self._tones.get(self._state) or {
             "listening": self._color or p.accent,
             "attention": p.attention,
         }.get(self._state, p.text_muted)
