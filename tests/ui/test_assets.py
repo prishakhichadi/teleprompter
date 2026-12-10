@@ -70,3 +70,22 @@ def test_resources_load_through_a_packaged_apps_path_type(qapp, monkeypatch) -> 
     monkeypatch.setattr(resources, "files", lambda _package: MultiplexedPath(folder))
     assert assets._resource("fonts", "Inter-Regular.ttf")[:4] in {b"\x00\x01\x00\x00", b"OTTO"}
     assert assets.icon_names()
+
+
+def test_labels_stay_monospace_when_the_system_names_a_missing_font(qapp, monkeypatch) -> None:
+    """Qt's off-screen platform reports a generic "monospace" family that Windows
+    doesn't have, and Qt's fallback for it there is proportional."""
+    from PySide6.QtGui import QFont, QFontDatabase
+
+    from throughline.ui import assets
+
+    monkeypatch.setattr(
+        QFontDatabase, "systemFont", staticmethod(lambda _kind: QFont("No Such Mono"))
+    )
+    assets._mono_family.cache_clear()
+    try:
+        family = assets._mono_family()
+        assert family in QFontDatabase.families()
+        assert QFontDatabase.isFixedPitch(family)
+    finally:
+        assets._mono_family.cache_clear()

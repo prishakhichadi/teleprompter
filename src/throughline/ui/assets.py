@@ -77,9 +77,30 @@ def display_font(px: int) -> QFont:
     return font
 
 
+_MONO_FALLBACKS: Final = (
+    "Cascadia Mono",
+    "Consolas",
+    "Menlo",
+    "DejaVu Sans Mono",
+    "Liberation Mono",
+    "Courier New",
+)
+
+
 @cache
 def _mono_family() -> str:
-    return QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
+    """The system's monospace family, or a known one if it names a missing font.
+
+    Some platforms report a generic name ("monospace") the font database doesn't
+    have, and Qt's fallback for it can be proportional, so the labels lost their
+    fixed width.
+    """
+    system = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()
+    available = set(QFontDatabase.families())
+    for family in (system, *_MONO_FALLBACKS):
+        if family in available and QFontDatabase.isFixedPitch(family):
+            return family
+    return system
 
 
 def mono_font(px: int, weight: QFont.Weight = QFont.Weight.Medium) -> QFont:
