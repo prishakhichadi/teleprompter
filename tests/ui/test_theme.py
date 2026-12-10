@@ -25,6 +25,7 @@ def test_every_text_role_meets_wcag_aa(p) -> None:
 def test_overlay_text_readable_from_a_distance() -> None:
     assert contrast_ratio(OVERLAY.text, OVERLAY.card) >= 12
     assert contrast_ratio(OVERLAY.text_secondary, OVERLAY.card) >= AA_TEXT
+    assert contrast_ratio(OVERLAY.text_muted, OVERLAY.card) >= 5
     assert contrast_ratio(OVERLAY.attention, OVERLAY.card) >= AA_TEXT
     assert contrast_ratio(OVERLAY.accent, OVERLAY.card) >= AA_TEXT
 

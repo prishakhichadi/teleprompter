@@ -425,6 +425,7 @@ class OverlayWindow(QWidget):
         root.setSpacing(SPACE.sm)
 
         root.addLayout(self._build_meta())
+        self._sync_meta_height()
 
         self._current = FitLabel(self._px(TYPE.overlay_current), self._px(TYPE.overlay_current_min))
         self._current.setTextFormat(Qt.TextFormat.PlainText)
@@ -479,7 +480,14 @@ class OverlayWindow(QWidget):
         meta.addStretch(1)
         meta.addWidget(self._missed_pill)
         meta.addWidget(self._privacy)
+        # A fixed-height row (see _sync_meta_height): the pill coming and going must
+        # never nudge the text below.
         return meta
+
+    def _sync_meta_height(self) -> None:
+        height = max(self._missed_pill.sizeHint().height(), self._dot.sizeHint().height())
+        for widget in (self._dot, self._status, self._slide, self._missed_pill, self._privacy):
+            widget.setFixedHeight(height)
 
     def _build_ghost(self) -> GhostCard:
         self._ghost = GhostCard(self._px(TYPE.overlay_next))
@@ -501,6 +509,7 @@ class OverlayWindow(QWidget):
     def _apply_text_scale(self) -> None:
         meta = self._px(TYPE.overlay_meta)
         self._status.setFont(ui_font(meta, QFont.Weight.Medium))
+        self._sync_meta_height()
         for widget in (self._slide, self._privacy, self._details):
             widget.setFont(ui_font(meta))
         self._missed_pill.set_px(meta)
@@ -580,6 +589,8 @@ class OverlayWindow(QWidget):
         self._slide.setText(f"·  {state.slide_label}" if state.slide_label else "")
         if state.current:
             self._current.setText(state.current)
+        paused = state.indicator is Indicator.PAUSED
+        _tinted(self._current, OVERLAY.text_secondary if paused else OVERLAY.text)
         self._next.setText(f"Next  ·  {state.upcoming}" if state.upcoming else "")
         self._next.setVisible(not options.compact)
         self._missed_pill.set_items(state.missed)

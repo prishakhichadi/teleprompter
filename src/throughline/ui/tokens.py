@@ -103,7 +103,8 @@ class OverlayPalette:
     hairline_alpha: float = 0.09
     text: str = "#F5F5F3"
     text_secondary: str = "#A3A39E"
-    text_muted: str = "#6F6F6B"
+    text_muted: str = "#8E8E89"
+    """Small status text: AA (4.5:1) on the card, so it holds up even when translucent."""
     accent: str = DARK.accent
     attention: str = DARK.attention
     track: str = "#2A2C31"
