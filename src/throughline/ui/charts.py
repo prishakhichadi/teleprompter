@@ -346,7 +346,7 @@ class LineChart(QWidget):
         painter.setFont(tick_font)
         metrics = QFontMetricsF(tick_font)
         low, high = self._y_range()
-        ticks = _nice_ticks(low, high, 4)
+        ticks = _nice_ticks(low, high, 5)
         left = (
             max(metrics.horizontalAdvance(self._y_label(t)) for t in ticks) + SPACE.sm
             if ticks
