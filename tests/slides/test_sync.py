@@ -3,10 +3,13 @@ from throughline.slides.sync import SlideSync, is_presentation_app
 
 
 class FakeProbe:
-    def __init__(self, values):
+    def __init__(self, values, *, keep_last=False):
         self.values = list(values)
+        self.keep_last = keep_last
 
     def current_slide(self):
+        if len(self.values) == 1 and self.keep_last:
+            return self.values[0]  # an app that stays open keeps answering
         return self.values.pop(0) if self.values else None
 
 
@@ -110,7 +113,10 @@ def test_polling_thread_and_key_listener_lifecycle(monkeypatch) -> None:
     seen = threading.Event()
     steps = []
     slide_sync = SlideSync(
-        lambda i, s: seen.set(), steps.append, probe=FakeProbe([1]), frontmost=lambda: "keynote"
+        lambda i, s: seen.set(),
+        steps.append,
+        probe=FakeProbe([1], keep_last=True),
+        frontmost=lambda: "keynote",
     )
     slide_sync.start()
     assert seen.wait(2)
