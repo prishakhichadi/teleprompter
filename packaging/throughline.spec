@@ -12,7 +12,10 @@ APP_NAME = "Throughline"
 VERSION = "0.2.0"
 
 datas = (
-    collect_data_files("throughline", includes=["resources/*.pptx"])
+    collect_data_files(
+        "throughline",
+        includes=["resources/*.pptx", "resources/fonts/*", "resources/icons/*"],
+    )
     + collect_data_files("faster_whisper", includes=["assets/*.onnx"])
     + copy_metadata("throughline")
 )

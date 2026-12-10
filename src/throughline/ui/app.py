@@ -15,6 +15,7 @@ from throughline.branding import APP_ID, APP_NAME, ORGANIZATION
 from throughline.services.crash import CrashReporter, issue_url
 from throughline.services.telemetry import Telemetry
 from throughline.settings.store import SettingsStore
+from throughline.ui.assets import load_fonts
 from throughline.ui.platform import prefers_reduced_motion
 from throughline.ui.theme import ThemeMode, stylesheet
 
@@ -43,6 +44,7 @@ def run(paths: AppPaths, argv: list[str]) -> int:
     app.setApplicationVersion(__version__)
     app.setDesktopFileName(APP_ID)
     app.setWindowIcon(QIcon.fromTheme("audio-input-microphone"))
+    load_fonts()
     app.setStyleSheet(stylesheet(system_theme()))
     QGuiApplication.styleHints().colorSchemeChanged.connect(
         lambda _scheme: app.setStyleSheet(stylesheet(system_theme()))
