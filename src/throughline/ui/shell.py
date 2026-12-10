@@ -78,7 +78,11 @@ class NavItem(QWidget):
             self.clicked.emit()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
-        if event.key() in {Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space}:
+        if self.isEnabled() and event.key() in {
+            Qt.Key.Key_Return,
+            Qt.Key.Key_Enter,
+            Qt.Key.Key_Space,
+        }:
             self.clicked.emit()
             return
         super().keyPressEvent(event)
@@ -95,8 +99,7 @@ class NavItem(QWidget):
         p = current()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if not self.isEnabled():
-            painter.setOpacity(0.4)
+        enabled = self.isEnabled()
         rect = QRectF(self.rect()).adjusted(0, 1, 0, -1)
         fill = QColor(p.text)
         alpha = 0.075 if self._selected else 0.045 * self._hover.value
@@ -104,8 +107,9 @@ class NavItem(QWidget):
         painter.setPen(QPen(QColor(p.accent), 1.5) if self.hasFocus() else Qt.PenStyle.NoPen)
         painter.setBrush(fill)
         painter.drawRoundedRect(rect, RADIUS.md, RADIUS.md)
-        color = p.text if self._selected else p.text_secondary
-        icon_color = p.accent if self._selected else p.text_secondary
+        # Unavailable items use the muted tone (still AA), not a faded one that looks broken.
+        color = p.text if self._selected else p.text_secondary if enabled else p.text_muted
+        icon_color = p.accent if self._selected else color
         paint_icon(painter, self._icon, icon_color, QRectF(SPACE.md, rect.center().y() - 8, 16, 16))
         painter.setPen(QColor(color))
         painter.setFont(self._font)
@@ -149,7 +153,11 @@ class _PaletteHint(QWidget):
             self.clicked.emit()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
-        if event.key() in {Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space}:
+        if self.isEnabled() and event.key() in {
+            Qt.Key.Key_Return,
+            Qt.Key.Key_Enter,
+            Qt.Key.Key_Space,
+        }:
             self.clicked.emit()
             return
         super().keyPressEvent(event)
@@ -237,6 +245,13 @@ class Sidebar(QFrame):
         item = self._items[key]
         item.setEnabled(available)
         item.setVisible(available or key != "live")
+        item.setToolTip("" if available else _UNAVAILABLE.get(key, ""))
+
+
+_UNAVAILABLE: Final = {
+    "editor": "Open a presentation to see its script",
+    "report": "Finish a rehearsal to see its report",
+}
 
 
 class _Mark(QWidget):
