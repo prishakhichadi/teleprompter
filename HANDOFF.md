@@ -197,7 +197,10 @@ Found by the design review and deliberately left for later:
 Prepared but deliberately not done, per the brief:
 
 1. **Review and merge** `overhaul` into `main`.
-2. **Releases**: push a tag (`git tag v0.2.0 && git push origin v0.2.0`) to run
+2. **Releases**: `.github/workflows/release.yml` still uses Node 20 actions
+   (checkout v4, setup-uv v6, upload/download-artifact v4, action-gh-release v2);
+   CI already moved to checkout v7, setup-uv v10.4.2 and cache v6. Bump these
+   too and try them on a test tag, since release only runs on tags. Then push a tag (`git tag v0.2.0 && git push origin v0.2.0`) to run
    `.github/workflows/release.yml`; check the draft release and its assets, then publish.
 3. **Code signing** (optional, removes OS warnings): see
    [docs/install-unsigned.md](docs/install-unsigned.md). You'll need an Apple
