@@ -211,6 +211,19 @@ def _row(*widgets: QWidget | None, spacing: int = SPACE.sm) -> QHBoxLayout:
     return row
 
 
+FOOTER_BLEED: Final = SPACE.xl
+"""Room outside the content edge that footer buttons may reach into."""
+
+
+def _flush_inset(widget: QWidget | None) -> int:
+    """How far a footer button reaches past the content edge to sit flush with it:
+    a ghost button's label, which has no visible box, lines up with the text
+    above; a filled button's box lines up with the cards."""
+    if not isinstance(widget, Button):
+        return 0
+    return widget.text_inset if widget.variant == "ghost" else widget.edge_inset
+
+
 def _title(text: str, px: int = TYPE.title + 12) -> QLabel:
     title = QLabel(text)
     title.setFont(display_font(px))
@@ -253,11 +266,16 @@ class Onboarding(QDialog):
         ):
             self._pages.addWidget(build())
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(SPACE.xxl, SPACE.xl, SPACE.xxl, SPACE.xl)
+        # Pages add FOOTER_BLEED back on their own, so footer buttons can reach out.
+        side = SPACE.xxl - FOOTER_BLEED
+        layout.setContentsMargins(side, SPACE.xl, side, SPACE.xl)
         layout.setSpacing(SPACE.xl)
         self.steps = StepIndicator(STEPS)
         self.steps.set_index(0)
-        layout.addWidget(self.steps)
+        steps_row = QHBoxLayout()
+        steps_row.setContentsMargins(FOOTER_BLEED, 0, FOOTER_BLEED, 0)
+        steps_row.addWidget(self.steps)
+        layout.addLayout(steps_row)
         layout.addWidget(self._pages, 1)
         self._download_progress.connect(self._on_download_progress)
         self._download_done.connect(self._on_download_done)
@@ -268,9 +286,13 @@ class Onboarding(QDialog):
     @staticmethod
     def _page(*parts: QWidget | QHBoxLayout, footer: QHBoxLayout | None = None) -> QWidget:
         page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, SPACE.sm, 0, 0)
+        outer = QVBoxLayout(page)
+        outer.setContentsMargins(0, SPACE.sm, 0, 0)
+        outer.setSpacing(SPACE.lg)
+        layout = QVBoxLayout()
+        layout.setContentsMargins(FOOTER_BLEED, 0, FOOTER_BLEED, 0)
         layout.setSpacing(SPACE.lg)
+        outer.addLayout(layout, 1)
         for part in parts:
             if isinstance(part, QHBoxLayout):
                 layout.addLayout(part)
@@ -278,7 +300,14 @@ class Onboarding(QDialog):
                 layout.addWidget(part)
         layout.addStretch(1)
         if footer is not None:
-            layout.addLayout(footer)
+            ends = [footer.itemAt(i).widget() for i in (0, footer.count() - 1)]  # type: ignore[union-attr]
+            footer.setContentsMargins(
+                max(0, FOOTER_BLEED - _flush_inset(ends[0])),
+                0,
+                max(0, FOOTER_BLEED - _flush_inset(ends[1])),
+                0,
+            )
+            outer.addLayout(footer)
         return page
 
     def _go(self, index: int) -> None:

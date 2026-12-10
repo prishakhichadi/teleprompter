@@ -173,6 +173,16 @@ class Button(QPushButton):
             width += SPACE.sm + hint_metrics.horizontalAdvance(self._hint) + SPACE.sm
         return width
 
+    @property
+    def text_inset(self) -> int:
+        """Pixels from the button's edge to its label: padding plus focus-ring room."""
+        return self._size.pad_x + FOCUS_PAD
+
+    @property
+    def edge_inset(self) -> int:
+        """Pixels from the widget's edge to the visible button: focus-ring room."""
+        return FOCUS_PAD
+
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
         s = self._size
         if self._icon and not self.text():

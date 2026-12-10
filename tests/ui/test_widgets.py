@@ -473,3 +473,27 @@ def test_overlay_preview_draws_the_real_overlay(qtbot) -> None:
     assert bigger != normal
     preview.set_values(opacity=0.9, text_scale=1.0, compact=True)
     assert preview.overlay_image().toImage() != normal
+
+
+def test_onboarding_back_label_lines_up_with_the_heading(qtbot, monkeypatch, tmp_path) -> None:
+    """The ghost Back button's label sat 17 px in from the content edge."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QLabel
+
+    from throughline.paths import AppPaths
+    from throughline.ui import onboarding as module
+    from throughline.ui.kit.buttons import Button
+
+    monkeypatch.setattr(module, "list_input_devices", lambda: [])
+    monkeypatch.setattr(module.Onboarding, "_open_microphone", lambda self: None)
+    wizard = module.Onboarding(Settings(), AppPaths(tmp_path / "d", tmp_path / "c", tmp_path / "l"))
+    qtbot.addWidget(wizard)
+    wizard.resize(760, 600)
+    wizard.show()
+    wizard._go(1)
+    qtbot.wait(20)
+    page = wizard._pages.currentWidget()
+    back = next(b for b in page.findChildren(Button) if b.text() == "Back")
+    heading = next(q for q in page.findChildren(QLabel) if q.text() == "Check your microphone")
+    back_text_x = back.mapTo(wizard, QPoint(back.text_inset, 0)).x()
+    assert back_text_x == heading.mapTo(wizard, QPoint(0, 0)).x()
