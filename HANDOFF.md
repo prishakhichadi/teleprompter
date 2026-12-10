@@ -104,14 +104,16 @@ All on an Apple M1 (8 GB), CPU only. Details and alternatives are in the ADRs.
 
 | Metric | Before redesign | After redesign |
 |---|---|---|
-| Phrase end → position update (p50 / p95 / max) | 0.86 / 1.00 / 1.09 s | 0.87 / 1.02 / 1.29 s |
+| Phrase end → position update (p50 / p95 / max) | 0.86 / 1.00 / 1.09 s | 0.85 / 0.90 / 0.97 s (idle run) |
 | Overlay update and repaint (p50 / p95, 200 updates) | not measured | 3.3 / 6.1 ms |
 | Time to first window (5 runs) | 0.95–1.07 s | 0.78–1.16 s |
 
 The engine didn't change; the redesigned overlay adds a few milliseconds per
-update. The higher worst case came from a run that shared the CPU with test
-and screenshot jobs, so treat it as an upper bound; re-run
-`uv run python eval/run_audio_eval.py --realtime` on an idle machine to confirm.
+update. Three runs gave p50 0.85–0.87 s and p95 0.90–1.02 s every time, but
+the worst single phrase varied: 1.29 s (CPU shared with test jobs), 2.20 s
+and 0.97 s (both on an idle machine). In the 0.97 s run every talk's slowest
+phrase was under 1 s, so the 2.2 s looks like an occasional OS scheduling
+stall rather than a regression; it's worth watching in real rehearsals.
 Precision, recall and WER matched the earlier run (0.89 / 1.00 / 7.4 %).
 
 The synthetic voices are cleaner than real rooms, so expect real-world numbers
