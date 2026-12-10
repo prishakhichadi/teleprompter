@@ -6,13 +6,20 @@ tracker. Slide changes are injected at the labelled times, as a slide-sync
 source would. Reports alert precision/recall, coverage, word error rate and,
 with ``--realtime``, end-of-phrase → position-update latency.
 
+``--run-on`` joins the utterances with short gaps, as people actually talk, so
+phrases only close at the 10 s cap, and turns on partial transcripts as the app
+does. With ``--realtime`` it reports the pick-up delay the presenter sees: from
+the end of a sentence to the overlay showing that sentence's point.
+
     uv run python eval/run_audio_eval.py --realtime
+    uv run python eval/run_audio_eval.py --realtime --run-on
     uv run python eval/run_audio_eval.py --speech-model small.en --noise-snr 10
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import sys
@@ -27,7 +34,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import ROOT, load_deck, load_talks
 from throughline.audio.capture import ArraySource
 from throughline.audio.vad import SileroVad
-from throughline.domain.events import Event, PointMissed, PointRecovered, TranscriptUpdate
+from throughline.domain.events import (
+    Event,
+    PointMissed,
+    PointRecovered,
+    PositionChanged,
+    TranscriptUpdate,
+)
 from throughline.domain.events import SlideChangeSource as Source
 from throughline.domain.model import Importance
 from throughline.matching.embedder import Model2VecEmbedder
@@ -43,6 +56,10 @@ from throughline.stt.recognizer import FasterWhisperRecognizer, RecognizerOption
 AUDIO_DIR = ROOT / "eval/audio"
 HF_CACHE = Path.home() / ".cache/huggingface/hub"
 _RANK = {Importance.LOW: 0, Importance.NORMAL: 1, Importance.KEY: 2}
+
+
+RUN_ON_GAP_S = 0.2
+"""Breath between sentences in run-on speech: shorter than the closing silence."""
 
 
 def read_wav(path: Path) -> np.ndarray:
@@ -73,6 +90,10 @@ class ScheduledSource(ArraySource):
         self.engine: SessionEngine | None = None
         self._played = 0
 
+    @property
+    def played_s(self) -> float:
+        return self._played / 16_000
+
     def read_frame(self, timeout: float) -> np.ndarray | None:
         frame = super().read_frame(timeout)
         if frame is not None:
@@ -82,6 +103,45 @@ class ScheduledSource(ArraySource):
                 _, slide = self._schedule.pop(0)
                 self.engine.set_slide(slide, Source.MANUAL)
         return frame
+
+
+def _stamp(stamped: list[tuple[float, Event]], source: ScheduledSource, event: Event) -> None:
+    stamped.append((source.played_s, event))
+
+
+def run_on(audio: np.ndarray, timeline: list[dict[str, float]], gap_s: float):
+    """Cut the pauses between utterances down to ``gap_s`` (shorter than the
+    endpointer's closing silence), returning the new audio and timeline."""
+    rate = 16_000
+    pieces = [np.zeros(int(1.0 * rate), dtype=np.float32)]
+    out: list[dict[str, float]] = []
+    cursor = 1.0
+    for entry in timeline:
+        chunk = audio[int(entry["start_s"] * rate) : int(entry["end_s"] * rate)]
+        out.append({"start_s": cursor, "end_s": cursor + len(chunk) / rate})
+        cursor += len(chunk) / rate + gap_s
+        pieces += [chunk, np.zeros(int(gap_s * rate), dtype=np.float32)]
+    pieces.append(np.zeros(2 * rate, dtype=np.float32))
+    return np.concatenate(pieces), out
+
+
+def pickup_delays(
+    stamped: list[tuple[float, Event]], timeline: list[dict[str, float]], utterances
+) -> list[float | None]:
+    """Seconds from each sentence's end until the overlay shows its point."""
+    delays: list[float | None] = []
+    for entry, utterance in zip(timeline, utterances, strict=True):
+        if not utterance.covers:
+            continue
+        shown = [
+            at
+            for at, event in stamped
+            if isinstance(event, PositionChanged)
+            and event.point_id in utterance.covers
+            and at >= entry["start_s"]
+        ]
+        delays.append(shown[0] - entry["end_s"] if shown else None)
+    return delays
 
 
 def normalize(text: str) -> list[str]:
@@ -108,6 +168,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     latencies: list[float] = []
     wers: list[float] = []
     transient = 0
+    pickups: list[float | None] = []
     for talk in load_talks(args.talks or None):
         wav = AUDIO_DIR / f"{talk.name}.wav"
         if not wav.exists():
@@ -115,6 +176,8 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             continue
         timeline = json.loads((AUDIO_DIR / f"{talk.name}.timeline.json").read_text())
         audio = read_wav(wav)
+        if args.run_on:
+            audio, timeline = run_on(audio, timeline, RUN_ON_GAP_S)
         if args.noise_snr:
             audio = add_noise(audio, args.noise_snr)
         deck = load_deck(talk.deck)
@@ -129,7 +192,10 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         source = ScheduledSource(audio, schedule, realtime=args.realtime)
         bus = EventBus()
         events: list[Event] = []
+        stamped: list[tuple[float, Event]] = []
         bus.subscribe(events.append)
+        # Stamp events with how much audio had played: that is "now" for the speaker.
+        bus.subscribe(functools.partial(_stamp, stamped, source))
         engine = SessionEngine(
             deck,
             bus=bus,
@@ -137,7 +203,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             vad=SileroVad(),
             recognizer=recognizer,
             matcher=ScriptMatcher(deck, embedder),
-            config=EngineConfig(transcribe_partials=False),
+            config=EngineConfig(transcribe_partials=args.run_on or args.partials),
         )
         source.engine = engine
         engine.start()
@@ -145,6 +211,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             time.sleep(0.05)
         log = engine.stop(timeout=120)
         latencies += engine.latencies
+        pickups += pickup_delays(stamped, timeline, talk.utterances)
 
         missed = set(log.missed) - log.covered
         truth = {p for p in talk.expected_missed if _RANK[deck.point(p).tier] >= 1}
@@ -181,6 +248,11 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         result["latency_p50_s"] = round(float(np.percentile(latencies, 50)), 3)
         result["latency_p95_s"] = round(float(np.percentile(latencies, 95)), 3)
         result["latency_max_s"] = round(float(np.max(latencies)), 3)
+    if args.realtime and pickups:
+        seen = [d for d in pickups if d is not None]
+        result["pickup_p50_s"] = round(float(np.percentile(seen, 50)), 3) if seen else None
+        result["pickup_p95_s"] = round(float(np.percentile(seen, 95)), 3) if seen else None
+        result["picked_up"] = ratio(len(seen), len(pickups))
     return result
 
 
@@ -190,6 +262,8 @@ def main() -> int:
     parser.add_argument("--realtime", action="store_true")
     parser.add_argument("--noise-snr", type=float, default=0.0)
     parser.add_argument("--no-hotwords", dest="hotwords", action="store_false")
+    parser.add_argument("--run-on", action="store_true")
+    parser.add_argument("--partials", action="store_true", help="track unfinished phrases")
     parser.add_argument("--talks", nargs="*")
     parser.add_argument("--verbose", action="store_true")
     print(json.dumps(run(parser.parse_args()), indent=2))

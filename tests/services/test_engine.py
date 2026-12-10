@@ -291,3 +291,66 @@ def test_stop_finishes_even_if_stop_marker_is_dropped(monkeypatch) -> None:
     monkeypatch.setattr(engine_module, "_STOP_POLL_S", 0.02)
     events, _ = _run(["asphalt stores heat all day"])
     assert isinstance(events[-1], SessionEnded)
+
+
+def test_unfinished_phrases_are_tracked_as_they_grow() -> None:
+    """Long run-on speech used to be tracked only once the speaker paused,
+    which in a real rehearsal left the overlay several seconds behind."""
+    from throughline.services.engine import _Phrase
+    from throughline.stt.endpointing import Segment, SegmentKind
+
+    snapshots = [
+        "asphalt stores heat all day long.",
+        "asphalt stores heat all day long. heat waves kill more people than floods",
+        "asphalt stores heat all day long. heat waves kill more people than floods do.",
+    ]
+    bus = EventBus()
+    events: list[Event] = []
+    bus.subscribe(events.append)
+    deck = _deck()
+    engine = SessionEngine(
+        deck,
+        bus=bus,
+        source=ArraySource(np.zeros(RATE, dtype=np.float32)),
+        vad=EnergyVad(),
+        recognizer=ScriptedRecognizer(snapshots),
+        matcher=ScriptMatcher(deck, BagOfWordsEmbedder()),
+    )
+    audio = np.zeros(RATE, dtype=np.float32)
+    kinds = [SegmentKind.PARTIAL, SegmentKind.PARTIAL, SegmentKind.FINAL]
+    shown: list[list[str | None]] = []
+    for kind in kinds:
+        engine._handle(_Phrase(Segment(kind, audio, start=1.0, end=4.0), closed_at=4.0))
+        shown.append([e.point_id for e in events if isinstance(e, PositionChanged)])
+        events.clear()
+
+    assert shown[0][-1] == "s0.n0"  # the first sentence shows before the phrase ends
+    assert shown[1][-1] == "s0.n1"
+    # Each sentence reaches the tracker once: the finished first one isn't replayed.
+    assert "s0.n0" not in shown[1] + shown[2]
+    assert shown[2][-1] == "s0.n1"
+
+
+def test_partial_tracking_can_be_turned_off() -> None:
+    from throughline.services.engine import _Phrase
+    from throughline.stt.endpointing import Segment, SegmentKind
+
+    bus = EventBus()
+    events: list[Event] = []
+    bus.subscribe(events.append)
+    deck = _deck()
+    engine = SessionEngine(
+        deck,
+        bus=bus,
+        source=ArraySource(np.zeros(RATE, dtype=np.float32)),
+        vad=EnergyVad(),
+        recognizer=ScriptedRecognizer(["asphalt stores heat all day long."]),
+        matcher=ScriptMatcher(deck, BagOfWordsEmbedder()),
+        config=EngineConfig(track_partials=False),
+    )
+    audio = np.zeros(RATE, dtype=np.float32)
+    engine._handle(_Phrase(Segment(SegmentKind.PARTIAL, audio, 1.0, 2.0), closed_at=2.0))
+    assert not [e for e in events if isinstance(e, PositionChanged)]
+    assert [e.text for e in events if isinstance(e, TranscriptUpdate)] == [
+        "asphalt stores heat all day long."
+    ]

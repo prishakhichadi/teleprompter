@@ -42,7 +42,7 @@ class EndpointerConfig:
     max_phrase_s: float = 10.0
     """Long run-on speech is cut so the overlay keeps moving."""
     min_phrase_s: float = 0.35
-    partial_every_s: float = 1.5
+    partial_every_s: float = 1.0
     """How often to emit a snapshot of an unfinished phrase (0 disables)."""
 
 

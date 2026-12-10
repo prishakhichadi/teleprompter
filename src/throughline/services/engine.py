@@ -81,6 +81,8 @@ class EngineConfig:
     """Key points missed together that count as a skipped section."""
     level_interval_s: float = 0.08
     transcribe_partials: bool = True
+    track_partials: bool = True
+    """Follow unfinished phrases too, so long run-on speech isn't tracked late."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +154,9 @@ class SessionEngine:
         self._lifecycle = threading.Lock()
         self._log = SessionLog()
         self._latencies: list[float] = []
+        self._phrase_start: float | None = None
+        self._phrase_done = 0
+        """Fragments of the open phrase already given to the tracker."""
         self._session_id = time.strftime("%Y%m%d-%H%M%S")
 
     # ---------------------------------------------------------------- lifecycle
@@ -377,13 +382,32 @@ class SessionEngine:
         self._publish(
             TranscriptUpdate(self.now(), transcription.text, is_final, segment.start, segment.end)
         )
+        if not is_final and not self._config.track_partials:
+            return
+        self._track(segment.start, transcription.text, is_final)
         if not is_final:
             return
         self._log.segments.append(SpokenSegment(segment.start, segment.end, transcription.text))
-        for fragment in self._matcher.score_transcript(transcription.text):
-            self._emit(self._tracker.update(fragment.scores, self.now()))
         trailing = self._config.endpointer.end_silence_s
         self._latencies.append(self.now() - phrase.closed_at + trailing)
+
+    def _track(self, phrase_start: float, text: str, is_final: bool) -> None:
+        """Give the tracker each fragment of a phrase once, as soon as it's heard.
+
+        Snapshots of an unfinished phrase repeat everything said so far. Finished
+        sentences are tracked once; the last one may still be growing, so it is
+        tracked again on the next snapshot (moving on within the same point is
+        harmless) and finally with the finished phrase.
+        """
+        if phrase_start != self._phrase_start:
+            self._phrase_start, self._phrase_done = phrase_start, 0
+        fragments = self._matcher.score_transcript(text)
+        for fragment in fragments[self._phrase_done :]:
+            self._emit(self._tracker.update(fragment.scores, self.now()))
+        if is_final:
+            self._phrase_start, self._phrase_done = None, 0
+        else:
+            self._phrase_done = max(self._phrase_done, len(fragments) - 1)
 
     def _position_snapshot(self) -> PositionChanged:
         current = self._tracker.current_point
