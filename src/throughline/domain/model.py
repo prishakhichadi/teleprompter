@@ -125,6 +125,16 @@ class Deck:
     def points_on(self, slide_index: int) -> tuple[Point, ...]:
         return tuple(p for p in self.points if p.slide_index == slide_index)
 
+    def script_points_on(self, slide_index: int) -> tuple[Point, ...]:
+        """The lines to show for a slide: its title anchor only when it has nothing else."""
+        points = self.points_on(slide_index)
+        lines = tuple(p for p in points if not p.is_title)
+        return lines or points
+
+    @property
+    def script_points(self) -> tuple[Point, ...]:
+        return tuple(p for s in self.slides for p in self.script_points_on(s.index))
+
     def with_must_say(self, point_ids: Sequence[str], must_say: bool = True) -> Deck:
         """Return a copy with ``must_say`` set on the given points."""
         wanted = set(point_ids)

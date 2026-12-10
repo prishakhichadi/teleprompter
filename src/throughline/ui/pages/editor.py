@@ -219,7 +219,7 @@ class SlideSection(QWidget):
         layout.addWidget(title)
         layout.addSpacing(SPACE.xs)
         self.rows: list[PointRow] = []
-        points = deck.points_on(slide_index)
+        points = deck.script_points_on(slide_index)
         if not points:
             empty = label("Nothing to follow on this slide yet.", "secondary")
             empty.setContentsMargins(SPACE.sm, SPACE.xs, 0, SPACE.xs)
@@ -324,11 +324,12 @@ class EditorPage(QWidget):
     def show_deck(self, deck: Deck) -> None:
         self._deck = deck
         self.header.set_title(deck.title)
-        notes = sum(1 for p in deck.points if p.source.value != "slide")
-        must = sum(1 for p in deck.points if p.must_say)
+        lines = deck.script_points
+        notes = sum(1 for p in lines if p.source.value != "slide")
+        must = sum(1 for p in lines if p.must_say)
         parts = [
             f"{len(deck.slides)} slides",
-            f"{len(deck.points)} points to follow",
+            f"{len(lines)} points to follow",
             f"{notes} from your notes" if notes else "taken from slide text",
         ]
         if must:
@@ -410,7 +411,7 @@ class EditorPage(QWidget):
             self.rail.list.takeAt(0)
         tint = deck_tint(deck.title)
         for slide in deck.slides:
-            lines = len(slide.bullets) or min(3, len(deck.points_on(slide.index)))
+            lines = len(slide.bullets) or min(3, len(deck.script_points_on(slide.index)))
             thumb = SlideThumb(slide.index, slide.title, max(1, lines), tint)
             thumb.clicked.connect(self.scroll_to_slide)
             self._thumbs.append(thumb)
@@ -423,8 +424,8 @@ class EditorPage(QWidget):
         column.setContentsMargins(SPACE.xxl, SPACE.xl, SPACE.xxl, SPACE.huge)
         column.setSpacing(SPACE.xxl)
         self._sections = []
-        if len(deck.points) > LONG_SCRIPT_POINTS:
-            column.addWidget(_long_script_note(len(deck.points)))
+        if len(deck.script_points) > LONG_SCRIPT_POINTS:
+            column.addWidget(_long_script_note(len(deck.script_points)))
         if deck.is_empty:
             column.addWidget(
                 EmptyState(

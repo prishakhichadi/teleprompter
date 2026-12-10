@@ -60,6 +60,14 @@ def test_title_anchors_the_start_of_its_slide() -> None:
     assert [p.id for p in deck.points_on(1)] == ["s1.b0"]
     # ...but one echoed at the bottom still anchors the top, or reading it jumps there.
     assert deck.points_on(2)[0].id == "s2.t"
+    # The script view lists a slide's lines, not its title anchor.
+    assert [p.id for p in deck.script_points_on(0)] == ["s0.b0"]
+    assert len(deck.script_points) == 4
+
+
+def test_a_title_only_slide_still_shows_its_title() -> None:
+    deck = build_deck([Slide(0, "Questions?", ())])
+    assert [p.id for p in deck.script_points_on(0)] == ["s0.t"]
 
 
 def test_pasted_script_overrides_notes_in_order() -> None:
