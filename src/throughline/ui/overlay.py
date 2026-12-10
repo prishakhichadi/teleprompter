@@ -241,6 +241,7 @@ class MissedPopup(QWidget):
             item = self._layout.takeAt(0)
             widget = item.widget() if item is not None else None
             if widget is not None:
+                widget.hide()
                 widget.deleteLater()
         title = _Text(OVERLAY.attention, self._px, QFont.Weight.DemiBold)
         title.setText("To revisit")

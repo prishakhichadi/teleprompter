@@ -403,6 +403,7 @@ class EditorPage(QWidget):
 
     def _fill(self, deck: Deck) -> None:
         for thumb in self._thumbs:
+            thumb.hide()  # deletion waits for the event loop; never paint a stale rail
             thumb.deleteLater()
         self._thumbs = []
         while self.rail.list.count():

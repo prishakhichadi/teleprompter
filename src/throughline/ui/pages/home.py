@@ -250,6 +250,7 @@ class _Grid(QWidget):
     def set_cards(self, cards: list[QWidget]) -> None:
         for card in self._cards:
             card.setParent(None)
+            card.hide()
             card.deleteLater()
         self._cards = cards
         self._columns = 0
@@ -391,6 +392,7 @@ class HomePage(ScrollPage):
         while self._recent.count():
             item = self._recent.takeAt(0)
             if item is not None and item.widget() is not None:
+                item.widget().hide()  # type: ignore[union-attr]
                 item.widget().deleteLater()  # type: ignore[union-attr]
         for entry in sorted(entries, key=lambda e: e.started, reverse=True)[:MAX_RECENT]:
             self._recent.addWidget(_session_row(entry))

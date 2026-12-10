@@ -229,6 +229,7 @@ class CommandPalette(QDialog):
 
     def _refresh(self, query: str) -> None:
         for row in self._rows:
+            row.hide()
             row.deleteLater()
         while self._list.count():
             self._list.takeAt(0)
@@ -300,6 +301,7 @@ class CommandPalette(QDialog):
 
     def done(self, result: int) -> None:
         if self._scrim is not None:
+            self._scrim.hide()
             self._scrim.deleteLater()
             self._scrim = None
         super().done(result)
