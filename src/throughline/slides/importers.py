@@ -12,7 +12,7 @@ import re
 from typing import TYPE_CHECKING, Final
 
 from throughline.domain.model import Slide
-from throughline.domain.segmentation import split_blocks
+from throughline.domain.segmentation import split_blocks, strip_bullet
 from throughline.errors import DeckImportError
 
 if TYPE_CHECKING:
@@ -134,7 +134,7 @@ def load_pdf_slides(path: Path) -> list[Slide]:
     slides: list[Slide] = []
     for text in pages:
         lines = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
-        title, bullets = (lines[0], tuple(lines[1:])) if lines else ("", ())
+        title, bullets = (strip_bullet(lines[0]), tuple(lines[1:])) if lines else ("", ())
         slides.append(Slide(len(slides), title, bullets, ""))
     if not any(s.title or s.bullets for s in slides):
         raise DeckImportError(

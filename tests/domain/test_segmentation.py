@@ -70,5 +70,9 @@ def test_split_blocks_handles_crlf_and_extra_blank_lines() -> None:
 
 def test_strip_bullet_and_normalize() -> None:
     assert strip_bullet("  • point") == "point"
+    # Wingdings-style arrows and checks that PDF exports keep as text.
+    for mark in "➢➤►▸→✓❖■":
+        assert strip_bullet(f"{mark} Integration") == "Integration"
+    assert strip_bullet("→") == "→"  # a lone mark is content, not a bullet
     assert strip_bullet("a) point") == "point"
     assert normalize_whitespace(" a \t b\n c ") == "a b c"

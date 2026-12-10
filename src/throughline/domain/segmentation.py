@@ -19,7 +19,11 @@ _ABBREVIATIONS: Final = frozenset(
     }
 )  # fmt: skip
 
-_BULLET_PREFIX: Final = re.compile(r"^\s*(?:[-*•‣◦▪●–—]|\d{1,2}[.)]|[a-zA-Z][.)])\s+")
+# Dashes and dots, plus the arrows, checks and boxes that PDF exports keep as text.
+_BULLET_MARKS: Final = "-*•‣◦▪●–—➢➣➤►▸▶▹▷→➔➜➞⇒✓✔❖◆◇■□○◉★⁃∙·"
+_BULLET_PREFIX: Final = re.compile(
+    rf"^\s*(?:[{re.escape(_BULLET_MARKS)}]|\d{{1,2}}[.)]|[a-zA-Z][.)])\s+"
+)
 _SENTENCE_END: Final = re.compile(r"([.!?…]+[\"'”’)\]]*)(\s+)")
 _WHITESPACE: Final = re.compile(r"\s+")
 _MIN_POINT_CHARS: Final = 2
