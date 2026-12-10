@@ -71,8 +71,8 @@ What changed:
   focus rings on every control; in-app dialogs and toasts replace system
   message boxes; one consistent, calm voice in the copy.
 
-A fresh designer review of the after-shots found 15 issues; most are fixed and
-the rest are listed under "UI follow-ups" below (decision 33).
+A fresh designer review of the after-shots found 15 issues. Most were fixed at
+once and the rest later; see "UI follow-ups" below (decision 33).
 
 ## Evaluation and benchmarks
 
@@ -235,16 +235,16 @@ synthesized speech; see "Next 5 things".
 
 ## UI follow-ups
 
-Found by the design review and deliberately left for later:
+The five items the design review left for later are done: the settings preview
+draws the real overlay, report cards keep their own heights, the Live page has
+the standard header, the command palette keeps the selection and its heading in
+view, and onboarding's footer buttons line up with the content edge. Fixing
+them turned up two more, also fixed: the report's summary card cut off its
+second row of stats in a narrow window, and page headers squeezed their titles
+beside their buttons.
 
-- Draw the real overlay widget, scaled, in the settings preview (today it is a
-  painted approximation that differs in small details).
-- Let report cards size to their content instead of pairing equal heights,
-  which leaves empty space under short cards.
-- Give the Live page the same page header as the other pages.
-- The command palette can still end its visible list on a group heading when
-  results scroll.
-- Onboarding's ghost "Back" button sits 16 px in from the content edge.
+The session controller and onboarding now have flow tests with fakes for
+models, audio, slides and keys (coverage 81 % and 90 %, from 23 % and 66 %).
 
 ## Owner to-do
 
@@ -290,8 +290,7 @@ uncommitted work. Delete them yourself once you've checked them.
    and add them to the eval. Refit calibration and thresholds on real data.
 2. **Run on Windows** with PowerPoint; fix whatever COM sync and key following turn up.
 3. **Ship v0.2.0** through the release workflow; sign the macOS build if possible.
-4. **Session controller tests**: `ui/session.py` and `ui/onboarding.py` are
-   the least-tested modules; their lifecycle bugs were found by review, not by
-   tests. Add pytest-qt tests with a fake `PipelineBuilder` and `ArraySource`.
+4. **Main window flow tests**: with the controller and onboarding covered,
+   `ui/main_window.py` is the largest module tested mostly through screenshots.
 5. **A "practise the slides you missed" rehearsal mode**, started from the
    report's points to revisit (the report already charts pace and coverage).
