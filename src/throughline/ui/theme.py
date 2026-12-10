@@ -89,7 +89,6 @@ def stylesheet(mode: ThemeMode) -> str:
     """Application-wide stylesheet built only from tokens. Colours and shapes, no fonts."""
     p = palette(mode)
     dark = mode is ThemeMode.DARK
-    focus = rgba(p.accent, 0.55)
     selection = rgba(p.accent, 0.28 if dark else 0.18)
     hover_fill = rgba(p.text, 0.06 if dark else 0.045)
     handle = p.elevated if dark else "#FFFFFF"
@@ -190,7 +189,6 @@ def stylesheet(mode: ThemeMode) -> str:
         width: 16px; height: 16px; margin: -7px 0; border-radius: 9px;
     }}
     QSlider::handle:horizontal:hover {{ border-color: {p.accent}; }}
-    QSlider:focus::handle:horizontal {{ border: 2px solid {focus}; }}
 
     QCheckBox {{ spacing: {SPACE.sm}px; background: transparent; }}
     QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: {RADIUS.xs}px;
