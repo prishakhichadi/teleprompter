@@ -84,6 +84,20 @@ def test_skipping_ahead_on_a_slide_reports_missed_after_grace() -> None:
     assert missed == ["s0.n1"]
 
 
+def test_arriving_mid_slide_does_not_report_the_points_above_as_missed() -> None:
+    tracker = _tracker()
+    tracker.update(_scores(tracker.deck, s0_n0=0.8, s0_n1=0.8, s0_n2=0.8), at=1.0)
+    # The first thing matched on slide 1 is its last point: nothing above it
+    # has been skipped yet, the presenter may be about to say it.
+    events = tracker.update(_scores(tracker.deck, s1_n2=0.9), at=2.0)
+    assert not [e for e in events if isinstance(e, PointMissed)]
+    tracker.update(_scores(tracker.deck, s1_n0=0.9), at=3.0)
+    # Moving on within the slide does settle what was passed over.
+    events = tracker.update(_scores(tracker.deck, s1_n2=0.9), at=4.0)
+    assert not [e for e in events if isinstance(e, PointMissed)]  # n2 is covered: no jump
+    assert tracker.finish(5.0) == [PointMissed(5.0, "s1.n1")]
+
+
 def test_leaving_a_slide_finalizes_it_but_never_alerts_trivial_points() -> None:
     tracker = _tracker()
     tracker.set_slide(0, 0.0, MANUAL)

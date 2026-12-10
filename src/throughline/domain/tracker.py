@@ -273,7 +273,14 @@ class Tracker:
             events.extend(self._change_slide(point.slide_index, at, SlideChangeSource.SPEECH))
         previous = self.position
         self.position = index
-        if previous is not None and index > previous:
+        # Only a move within the slide the presenter was already on can skip
+        # points. Arriving on a slide mid-way (an intro that names a later
+        # point, or speech that starts with it) says nothing about the points
+        # above it yet; leaving the slide or a later move on it settles them.
+        same_slide = (
+            previous is not None and self.deck.points[previous].slide_index == point.slide_index
+        )
+        if same_slide and previous is not None and index > previous:
             cutoff = index - self.config.missed_grace_points
             first_on_slide = self._first_index_on_or_after(point.slide_index)
             events.extend(self._finalize_range(max(first_on_slide, 0), cutoff, at))
