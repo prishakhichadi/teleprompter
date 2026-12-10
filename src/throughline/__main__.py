@@ -68,8 +68,33 @@ def self_test() -> int:
     from throughline.ui.main_window import sample_deck_path
 
     checks.append(f"sample deck {'ok' if sample_deck_path().is_file() else 'MISSING'}")
+    checks.append(_self_test_models())
     sys.stdout.write("\n".join(checks) + "\n")
     return 0 if sample_deck_path().is_file() else 1
+
+
+def _self_test_models() -> str:
+    """Run the speech and embedding models once, if they're already downloaded.
+
+    Loading the libraries proves little on its own: a packaged app can import
+    them and still fail on first use. Models aren't bundled, so on a fresh
+    machine (CI) this is skipped rather than downloading ~200 MB.
+    """
+    import numpy as np
+
+    from throughline.domain.deck_builder import build_deck
+    from throughline.domain.model import Slide
+    from throughline.services.factory import PipelineBuilder
+    from throughline.settings.model import Settings
+
+    builder = PipelineBuilder(Settings(), AppPaths.default())
+    if builder.missing_models():
+        return "models skipped (not downloaded)"
+    deck = build_deck([Slide(0, "Check", (), "Trees cool the streets around them.")])
+    pipeline = builder.build(deck)
+    pipeline.recognizer.transcribe(np.zeros(16_000, dtype=np.float32))
+    scores = pipeline.matcher.score("trees cool the streets")
+    return f"models ok (match {float(scores.max()):.2f})"
 
 
 def _ensure_streams() -> None:
