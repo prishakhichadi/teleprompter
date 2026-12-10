@@ -34,9 +34,12 @@ regenerate them with `QT_QPA_PLATFORM=offscreen uv run python scripts/capture_sc
 
 ## UI redesign: before and after
 
-The second pass rebuilt the interface on a design system ("Stage light": warm
-neutrals, one teal accent, Instrument Serif headings, Inter for UI, Lucide
-icons). The audit is in [docs/design/CRITIQUE.md](docs/design/CRITIQUE.md),
+The second pass rebuilt the interface on a design system. After the first
+real rehearsals it was restyled as "Frost" (blue-black ink or icy paper, lilac
+for brand and controls, mint for live and good, amber for revisit, Inter Bold
+headlines with monospaced annotation labels, Lucide icons); the earlier
+"Stage light" (graphite, teal, a serif) is kept in the direction doc. The
+audit is in [docs/design/CRITIQUE.md](docs/design/CRITIQUE.md),
 the direction in [docs/design/DIRECTION.md](docs/design/DIRECTION.md), and
 the full sets in [before](docs/design/before/) and [after](docs/design/after/).
 
@@ -116,6 +119,21 @@ phrase was under 1 s, so the 2.2 s looks like an occasional OS scheduling
 stall rather than a regression; it's worth watching in real rehearsals.
 Precision, recall and WER matched the earlier run (0.89 / 1.00 / 7.4 %).
 
+**Pick-up delay** (added after rehearsals; `eval/run_audio_eval.py --realtime`,
+from the end of a sentence until the overlay shows its point; negative means it
+showed before the sentence ended):
+
+| Speech | Before | After unfinished-phrase tracking |
+|---|---|---|
+| Run-on (`--run-on`, 3 talks) | p50 3.33 s, p95 7.80 s, 69 % shown | p50 −0.80 s, p95 0.98 s, 84 % shown |
+| With pauses (`--partials`, 3 talks, idle) | not measured | p50 −1.43 s, p95 0.61 s, 100 % shown |
+
+Phrase-end latency with snapshots on, idle: p50 0.90 s, p95 1.16 s, max 1.70 s
+(from 0.85 / 0.90 / 0.97 s), since snapshots share the CPU. A full 7-talk run
+that overlapped other work had one 8.9 s phrase, so CPU contention still shows.
+On run-on speech alert precision rose from 0.43 to 0.75 and transient alerts
+fell from 11 to 0.
+
 The synthetic voices are cleaner than real rooms, so expect real-world numbers
 to be somewhat lower. Real recordings are the most valuable next addition.
 
@@ -192,7 +210,17 @@ no speaker notes) on macOS turned up five problems, now fixed:
 - PDF arrow bullets ("➢") leaked into the deck title and missed points.
 - One- and two-word headings counted as key points.
 
-Seen but not fixed:
+A second round, from the owner's rehearsal notes and screenshot:
+
+- The recovery summary drew over the "Heard" line in the overlay. Rows now give
+  way in priority order (decision 37); a test checks three sizes for overlap.
+- Opening a slide by reading its title jumped to the slide's last line. Titles
+  are now tracked at the top of each slide (decision 35).
+- The overlay trailed long run-on speech by seconds. Unfinished phrases now
+  drive tracking (decision 36).
+- The interface looked generic; it was restyled (decision 38).
+
+Still open:
 
 - pypdf often extracts a page's real title last, so a PDF slide's "title" can
   be its first bullet. Picking the line in the largest font would fix it.

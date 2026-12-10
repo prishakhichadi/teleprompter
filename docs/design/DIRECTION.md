@@ -1,5 +1,44 @@
 # Visual direction
 
+## Frost *(current)*
+
+![Home in Frost, dark](after/home-dark.png)
+
+After the first real rehearsals the owner asked for an interface that looks less
+generated. Stage light's graphite, teal and editorial serif had become the default look
+of a certain kind of app. Frost keeps what worked (a dark, calm overlay; two signal
+colours; restraint) and changes the voice.
+
+**References:** igloo.inc for its icy monochrome, glowing light and tiny monospaced
+annotations tied to what they describe by leader lines; ethereum.org for its lilac on
+near-black, very heavy grotesk headlines, small uppercase lilac eyebrows and a single
+purple gradient used as the one highlight.
+
+- **Palette.** Dark: blue-black ink (`#0A0B10` → `#30333F`), off-white text
+  (`#EDEDF2`), lilac accent (`#B794F4`). Light: icy blue-grey paper (`#ECEEF3`), white
+  cards, ink text, deep lilac (`#6236CC`). Each colour means one thing: **lilac** is the
+  brand and the controls, **mint** (`#5BE0B9` / `#0A7556`) is live or good (listening,
+  the microphone, the overlay's progress, coverage at 85 % or more), **amber** is
+  "revisit". A score never borrows the accent.
+- **Gradient.** Lilac to periwinkle (`#B794F4` → `#7C9CF6`), only on the app mark and
+  the backdrop's glow.
+- **Type.** Headlines in Inter Bold set 3.5 % tight. Eyebrows, section labels, stat
+  captions and figures like "143 WPM" in the system monospace, uppercase and tracked
+  out, so they read as annotations. Everything you read or click stays Inter. No serif,
+  and no bundled display font: the build is smaller.
+- **Texture.** One: the frosted backdrop behind pages and onboarding, a soft lilac glow
+  from the top right over a dot grid that fades out before the content. Section labels
+  draw a hairline to the edge, like a leader line.
+- **Overlay.** Unchanged in shape. A colder card, mint for "following", amber for
+  revisit. Rows now give way instead of overlapping when a recovery summary appears.
+
+The tokens live in `src/throughline/ui/tokens.py`; `tests/ui/test_theme.py` checks every
+text colour for WCAG AA on every surface.
+
+---
+
+## Earlier: Stage light
+
 **Product personality:** calm, confident, quietly smart. Throughline is the thing that
 keeps you composed on stage, so the UI should lower your heart rate, not raise it. That
 rules out loud gradients, playful illustration, alarm colours and anything that moves
@@ -10,7 +49,7 @@ overlay in [`directions/`](directions/).
 
 ---
 
-## A · Stage light *(chosen)*
+## A · Stage light *(chosen in the first redesign)*
 
 ![Stage light specimen](directions/a-stage-light.png)
 
