@@ -36,7 +36,9 @@ GOOD_COVERAGE: Final = 0.85
 
 
 def coverage_tone(ratio: float) -> str:
-    return "accent" if ratio >= GOOD_COVERAGE else "attention"
+    """Mint when the talk landed, amber when it needs another pass. Lilac is the
+    brand and the controls, so a score never borrows it."""
+    return "success" if ratio >= GOOD_COVERAGE else "attention"
 
 
 class CountUp(QVariantAnimation):
@@ -108,7 +110,7 @@ class Ring(QWidget):
         track.setAlphaF(0.08)
         painter.setPen(QPen(track, t, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         painter.drawEllipse(rect)
-        tone = p.accent if self._value >= GOOD_COVERAGE else p.attention
+        tone = p.success if self._value >= GOOD_COVERAGE else p.attention
         painter.setPen(QPen(QColor(tone), t, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         span = -round(self._shown * 360 * 16)
         if span:
@@ -254,9 +256,12 @@ class BarList(QWidget):
             painter.drawRoundedRect(track, 4, 4)
             filled = QRectF(track)
             filled.setWidth(max(0.0, track.width() * row.value * self._grow.value))
-            tone = {"accent": p.accent, "attention": p.attention, "neutral": p.text_secondary}.get(
-                row.tone, p.accent
-            )
+            tone = {
+                "accent": p.accent,
+                "success": p.success,
+                "attention": p.attention,
+                "neutral": p.text_secondary,
+            }.get(row.tone, p.accent)
             painter.setBrush(QColor(tone))
             if filled.width() >= 1:
                 painter.drawRoundedRect(filled, 4, 4)

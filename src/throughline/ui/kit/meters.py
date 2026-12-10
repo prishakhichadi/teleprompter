@@ -105,7 +105,7 @@ class MicVisualizer(QWidget):
         slot = self.width() / count
         bar_w = max(2.0, min(4.0, slot * 0.5))
         mid = self.height() / 2
-        accent = QColor(self._color or p.accent)
+        accent = QColor(self._color or p.success)  # live sound is mint, like the overlay
         quiet = QColor(p.text)
         for i, value in enumerate(self._history):
             age = i / max(1, count - 1)
@@ -189,7 +189,7 @@ class BreathingDot(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         tone = self._tones.get(self._state) or {
-            "listening": self._color or p.accent,
+            "listening": self._color or p.success,
             "attention": p.attention,
         }.get(self._state, p.text_muted)
         centre = QRectF(self.rect()).center()

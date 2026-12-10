@@ -1,4 +1,4 @@
-"""Design tokens for the "Stage light" direction (see docs/design/DIRECTION.md).
+"""Design tokens for the "Frost" direction (see docs/design/DIRECTION.md).
 
 Everything visual comes from here: colour roles for light and dark, the overlay's own
 always-dark palette, a type scale in logical pixels (the same physical size on every
@@ -49,65 +49,71 @@ class Palette:
 
 
 LIGHT: Final = Palette(
-    canvas="#F7F7F5",
-    sidebar="#F0F0EC",
+    # Frost, light: icy blue-grey paper, white cards, ink text, a deep lilac accent.
+    canvas="#ECEEF3",
+    sidebar="#E4E7EE",
     surface="#FFFFFF",
     elevated="#FFFFFF",
-    sunken="#FFFFFF",
-    border="#E6E5E0",
-    border_strong="#D3D2CB",
-    text="#1A1B1E",
-    text_secondary="#55565A",
-    text_muted="#696A64",
-    accent="#0D7A68",
-    accent_hover="#0B6B5B",
-    accent_pressed="#095A4D",
+    sunken="#F6F7FA",
+    border="#D9DCE5",
+    border_strong="#C3C7D3",
+    text="#0E1016",
+    text_secondary="#474B5B",
+    text_muted="#5C6071",
+    accent="#6236CC",
+    accent_hover="#5329B8",
+    accent_pressed="#45219C",
     on_accent="#FFFFFF",
-    attention="#8F5400",
-    success="#2F7A45",
-    danger="#B3404A",
+    attention="#8A4E00",
+    success="#0A7556",
+    danger="#B0334A",
     on_danger="#FFFFFF",
-    shadow="#1A1B1E",
+    shadow="#1B1F33",
 )
 
 DARK: Final = Palette(
-    canvas="#0E0F11",
-    sidebar="#121316",
-    surface="#16171A",
-    elevated="#1D1E22",
-    sunken="#111215",
-    border="#26282D",
-    border_strong="#34363C",
-    text="#EDEDEC",
-    text_secondary="#A6A6A1",
-    text_muted="#8A8A85",
-    accent="#5CCFB9",
-    accent_hover="#74DAC6",
-    accent_pressed="#4BBBA6",
-    on_accent="#062A23",
-    attention="#F0B45C",
-    success="#7CC48A",
-    danger="#EC8C93",
-    on_danger="#2A0A0D",
+    # Frost, dark: blue-black ink, cool hairlines, off-white text, a lilac accent.
+    canvas="#0A0B10",
+    sidebar="#0D0E14",
+    surface="#12131A",
+    elevated="#191B24",
+    sunken="#0E0F15",
+    border="#22242F",
+    border_strong="#30333F",
+    text="#EDEDF2",
+    text_secondary="#A5A8B7",
+    text_muted="#8A8E9F",
+    accent="#B794F4",
+    accent_hover="#C6A9F7",
+    accent_pressed="#A47DEB",
+    on_accent="#140A2B",
+    attention="#F2B66D",
+    success="#5BE0B9",
+    danger="#F28B9C",
+    on_danger="#2B0A12",
     shadow="#000000",
 )
+
+BRAND_GRADIENT: Final = ("#B794F4", "#7C9CF6")
+"""Lilac to periwinkle. Used sparingly: the app mark and the home page's lead card."""
 
 
 @dataclass(frozen=True, slots=True)
 class OverlayPalette:
     """The overlay is always dark: it sits over slides in dim rooms."""
 
-    card: str = "#141518"
+    card: str = "#0E0F15"
     card_alpha: float = 0.94
     hairline: str = "#FFFFFF"
     hairline_alpha: float = 0.09
-    text: str = "#F5F5F3"
-    text_secondary: str = "#A3A39E"
-    text_muted: str = "#8E8E89"
+    text: str = "#F3F3F7"
+    text_secondary: str = "#A7AABA"
+    text_muted: str = "#9094A6"
     """Small status text: AA (4.5:1) on the card, so it holds up even when translucent."""
-    accent: str = DARK.accent
+    accent: str = DARK.success
+    """Mint: "following you". Lilac is the brand; mint means live."""
     attention: str = DARK.attention
-    track: str = "#2A2C31"
+    track: str = "#272A36"
 
 
 OVERLAY: Final = OverlayPalette()

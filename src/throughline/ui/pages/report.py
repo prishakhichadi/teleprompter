@@ -26,6 +26,7 @@ from throughline.ui.charts import (
     CountUp,
     LineChart,
     Ring,
+    coverage_tone,
     minute_ticks,
 )
 from throughline.ui.components import label
@@ -404,7 +405,7 @@ class ReportPage(ScrollPage):
                     f"{s.slide_index + 1}. {s.title or 'Untitled'}",
                     s.ratio,
                     f"{s.covered}/{s.total}",
-                    "accent" if s.ratio >= GOOD_COVERAGE else "attention",
+                    coverage_tone(s.ratio),
                 )
                 for s in report.slides
             ],

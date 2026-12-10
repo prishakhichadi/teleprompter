@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     from throughline.ui.tokens import Palette
 
 ASPECT: Final = 9 / 16
-_HUES: Final = ("#5CCFB9", "#7FA7E0", "#E0A96D", "#B39DDB", "#8CC9A0", "#E39BA8")
-"""Soft "stage light" tints; one per deck, chosen from its title so it's stable."""
+_HUES: Final = ("#B794F4", "#7C9CF6", "#5BE0B9", "#9FB3CF", "#E79BC4", "#E6BE8A")
+"""Frost tints (lilac, periwinkle, mint, ice, rose, sand); one per deck, from its title."""
 
 
 def deck_tint(title: str) -> str:

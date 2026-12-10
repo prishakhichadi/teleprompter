@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from throughline.ui.assets import ui_font
-from throughline.ui.charts import Ring
+from throughline.ui.charts import Ring, coverage_tone
 from throughline.ui.components import label
 from throughline.ui.kit.buttons import Button
 from throughline.ui.kit.surfaces import (
@@ -412,7 +412,7 @@ def _session_row(entry: HistoryEntry) -> ListRow:
     pace.setProperty("tone", "secondary")
     coverage = QLabel(f"{entry.coverage_ratio:.0%}")
     coverage.setFont(ui_font(TYPE.body, QFont.Weight.DemiBold, tabular=True))
-    coverage.setProperty("tone", "accent" if entry.coverage_ratio >= 0.85 else "attention")
+    coverage.setProperty("tone", coverage_tone(entry.coverage_ratio))
     coverage.setMinimumWidth(40)
     coverage.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
     layout.addWidget(pace)
