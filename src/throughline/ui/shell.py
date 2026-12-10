@@ -283,25 +283,35 @@ class _Mark(QWidget):
 
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt override
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        tile = QLinearGradient(0, 0, 22, 22)
-        tile.setColorAt(0.0, QColor(BRAND_GRADIENT[0]))
-        tile.setColorAt(1.0, QColor(BRAND_GRADIENT[1]))
-        painter.setBrush(tile)
-        painter.drawRoundedRect(QRectF(0, 0, 22, 22), 6, 6)
-        ink = QColor(DARK.on_accent)
-        # The thread dips through the middle point: a talk that keeps its line.
-        thread = QPainterPath(QPointF(4.5, 13))
-        thread.cubicTo(QPointF(8, 13), QPointF(8, 9), QPointF(11, 9))
-        thread.cubicTo(QPointF(14, 9), QPointF(14, 13), QPointF(17.5, 13))
-        painter.setPen(QPen(ink, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(thread)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(ink)
-        for x, y in ((5, 13), (11, 9), (17, 13)):
-            painter.drawEllipse(QRectF(x - 1.9, y - 1.9, 3.8, 3.8))
+        paint_mark(painter, QRectF(0, 0, 22, 22))
+
+
+def paint_mark(painter: QPainter, rect: QRectF) -> None:
+    """The mark in ``rect``, drawn on a 22-unit grid scaled to fit (the app icon
+    uses the same drawing at 1024 px)."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.translate(rect.topLeft())
+    painter.scale(rect.width() / 22, rect.height() / 22)
+    painter.setPen(Qt.PenStyle.NoPen)
+    tile = QLinearGradient(0, 0, 22, 22)
+    tile.setColorAt(0.0, QColor(BRAND_GRADIENT[0]))
+    tile.setColorAt(1.0, QColor(BRAND_GRADIENT[1]))
+    painter.setBrush(tile)
+    painter.drawRoundedRect(QRectF(0, 0, 22, 22), 6, 6)
+    ink = QColor(DARK.on_accent)
+    # The thread dips through the middle point: a talk that keeps its line.
+    thread = QPainterPath(QPointF(4.5, 13))
+    thread.cubicTo(QPointF(8, 13), QPointF(8, 9), QPointF(11, 9))
+    thread.cubicTo(QPointF(14, 9), QPointF(14, 13), QPointF(17.5, 13))
+    painter.setPen(QPen(ink, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawPath(thread)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(ink)
+    for x, y in ((5, 13), (11, 9), (17, 13)):
+        painter.drawEllipse(QRectF(x - 1.9, y - 1.9, 3.8, 3.8))
+    painter.restore()
 
 
 class Backdrop(QWidget):
