@@ -19,7 +19,15 @@ from PySide6.QtWidgets import (
 from throughline.domain.analytics import COMFORTABLE_WPM
 from throughline.report.render import clock
 from throughline.ui.assets import display_font, ui_font
-from throughline.ui.charts import GOOD_COVERAGE, BarList, BarRow, CountUp, LineChart, Ring
+from throughline.ui.charts import (
+    GOOD_COVERAGE,
+    BarList,
+    BarRow,
+    CountUp,
+    LineChart,
+    Ring,
+    minute_ticks,
+)
 from throughline.ui.components import label
 from throughline.ui.kit.buttons import Button
 from throughline.ui.kit.surfaces import Card, IconTile, ScrollPage, StatusBadge
@@ -257,6 +265,7 @@ class ReportPage(ScrollPage):
         )
         self.pace = LineChart(
             x_label=clock,
+            x_ticks=minute_ticks,
             band=(float(COMFORTABLE_WPM[0]), float(COMFORTABLE_WPM[1])),
             y_floor=80.0,
             height=200,

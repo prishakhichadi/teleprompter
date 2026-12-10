@@ -293,11 +293,13 @@ class LineChart(QWidget):
         y_floor: float | None = None,
         y_ceiling: float | None = None,
         height: int = 180,
+        x_ticks: Callable[[float, float], list[float]] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._series = Series((), ())
         self._x_label = x_label
+        self._x_ticks = x_ticks
         self._y_label = y_label
         self._band = band
         self._band_label = band_label
@@ -352,7 +354,8 @@ class LineChart(QWidget):
             if ticks
             else 24
         )
-        plot = QRectF(left, SPACE.sm, self.width() - left - SPACE.xs, self.height() - SPACE.sm - 24)
+        # Inset by a dot's radius so the first and last points are never clipped.
+        plot = QRectF(left, SPACE.sm, self.width() - left - SPACE.sm, self.height() - SPACE.sm - 24)
 
         def to_y(v: float) -> float:
             return plot.bottom() - (v - low) / (high - low) * plot.height()
@@ -411,20 +414,31 @@ class LineChart(QWidget):
             )
 
         points = [QPointF(to_x(x), to_y(y)) for x, y in zip(xs, ys, strict=True)]
-        self._paint_x_labels(painter, points, plot, metrics)
+        if self._x_ticks is not None and len(xs) > 1:
+            ticks = [t for t in self._x_ticks(x_low, x_high) if x_low <= t <= x_high]
+            anchors = [(to_x(t), self._x_label(t)) for t in ticks]
+        else:
+            anchors = self._data_anchors(points)
+        self._paint_x_labels(painter, anchors, plot, metrics)
         self._paint_line(painter, points, plot)
 
-    def _paint_x_labels(
-        self, painter: QPainter, points: list[QPointF], plot: QRectF, metrics: QFontMetricsF
-    ) -> None:
+    def _data_anchors(self, points: list[QPointF]) -> list[tuple[float, str]]:
         xs = self._series.xs
+        count = min(len(xs), 6)
+        indexes = sorted({round(i * (len(xs) - 1) / max(1, count - 1)) for i in range(count)})
+        return [(points[i].x(), self._x_label(xs[i])) for i in indexes]
+
+    def _paint_x_labels(
+        self,
+        painter: QPainter,
+        anchors: list[tuple[float, str]],
+        plot: QRectF,
+        metrics: QFontMetricsF,
+    ) -> None:
         painter.setPen(QColor(current().text_muted))
-        label_count = min(len(xs), 6)
-        for i in range(label_count):
-            index = round(i * (len(xs) - 1) / max(1, label_count - 1))
-            text = self._x_label(xs[index])
+        for anchor, text in anchors:
             width = metrics.horizontalAdvance(text)
-            x = max(plot.left(), min(plot.right() - width, points[index].x() - width / 2))
+            x = max(plot.left(), min(plot.right() - width, anchor - width / 2))
             painter.drawText(QPointF(x, self.height() - 6), text)
 
     def _paint_line(self, painter: QPainter, points: list[QPointF], plot: QRectF) -> None:
@@ -481,6 +495,14 @@ def _smooth_path(points: Sequence[QPointF]) -> QPainterPath:
         c2 = QPointF(p2.x() - (p3.x() - p1.x()) * tension, p2.y() - (p3.y() - p1.y()) * tension)
         path.cubicTo(c1, c2, p2)
     return path
+
+
+def minute_ticks(low: float, high: float, most: int = 6) -> list[float]:
+    """Ticks on whole minutes (1, 2, 5, 10 … apart) for an axis in seconds."""
+    minutes = max(1.0, (high - low) / 60)
+    step = next((m for m in (1, 2, 5, 10, 15, 30, 60) if minutes / m <= most), 60)
+    first = math.ceil(low / (60 * step)) * step
+    return [m * 60.0 for m in range(int(first), int(high // 60) + 1, step)]
 
 
 def _nice_ticks(low: float, high: float, count: int) -> list[float]:

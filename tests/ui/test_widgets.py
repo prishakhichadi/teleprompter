@@ -369,3 +369,12 @@ def test_main_window_shortcuts_and_palette_commands(qtbot, app_env) -> None:
     titles = [c.title for c in window.commands()]
     assert "Start rehearsal" in titles
     assert "Go to Script" in titles
+
+
+def test_minute_ticks_land_on_whole_minutes() -> None:
+    from throughline.ui.charts import minute_ticks
+
+    assert minute_ticks(0.0, 330.0) == [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]
+    long_talk = minute_ticks(20.0, 1500.0)
+    assert all(t % 300 == 0 for t in long_talk)
+    assert len(long_talk) <= 6
