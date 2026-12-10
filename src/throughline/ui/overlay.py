@@ -50,7 +50,7 @@ RESIZE_SETTLE_MS: Final = 400
 SHADOW_PX: Final = 18
 """Transparent margin around the card where its shadow is drawn."""
 MAX_POPUP_MISSED: Final = 5
-MIN_CARD_ALPHA: Final = 0.5
+MIN_CARD_ALPHA: Final = 0.7
 """Even at the lowest opacity setting the card stays dark enough to read text on."""
 MAX_SEGMENTS: Final = 24
 

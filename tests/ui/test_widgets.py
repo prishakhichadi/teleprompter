@@ -84,7 +84,7 @@ def test_overlay_options_and_navigation(qtbot) -> None:
     overlay.set_options(
         OverlayOptions(opacity=0.5, click_through=True, privacy_label="Cloud summary on")
     )
-    assert overlay.card_opacity() == pytest.approx(0.75)  # half way above the floor
+    assert overlay.card_opacity() == pytest.approx(0.85)  # half way above the floor
     assert overlay.windowOpacity() == pytest.approx(1.0)  # text stays crisp
     assert overlay.windowFlags() & Qt.WindowType.WindowTransparentForInput
     assert overlay._privacy.text() == "Cloud summary on"
