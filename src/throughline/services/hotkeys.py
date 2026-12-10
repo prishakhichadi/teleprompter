@@ -6,6 +6,8 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from throughline.services.macos_keys import prepare_keyboard_listeners
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -57,6 +59,10 @@ class GlobalHotkeys:
             # Wayland sessions) fails here, which says nothing about the hotkeys.
             self.error = "Global hotkeys aren't available on this system."
             logger.warning(self.error, exc_info=True)
+            return False
+        if not prepare_keyboard_listeners():
+            self.error = "Global hotkeys aren't available on this system."
+            logger.warning(self.error)
             return False
         try:
             self._listener = keyboard.GlobalHotKeys(self._bindings)

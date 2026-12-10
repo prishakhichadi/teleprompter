@@ -21,6 +21,7 @@ import threading
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from throughline.domain.events import SlideChangeSource
+from throughline.services.macos_keys import prepare_keyboard_listeners
 from throughline.system import current_platform
 
 if TYPE_CHECKING:
@@ -236,6 +237,9 @@ class SlideSync:
         try:
             from pynput import keyboard
         except ImportError:  # pragma: no cover - pynput is a hard dependency
+            return
+        if not prepare_keyboard_listeners():
+            logger.warning("Key following unavailable on this system")
             return
 
         def name_of(key: Any) -> str:
