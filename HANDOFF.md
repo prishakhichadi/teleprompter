@@ -13,7 +13,7 @@ The worst measured delay from the end of a phrase to the overlay update is
 1.09 s (was 4.4 s). Alert precision on the labelled set is about 94 % (was
 about 8 %). The work includes onboarding, an overlay, slide sync, ghost
 summaries, reports with history, packaging, CI and docs, and a full UI redesign
-on a design system (see below). It has 228 tests;
+on a design system (see below). It has 227 tests;
 core-logic coverage is 91 %.
 
 ## Phases
@@ -236,5 +236,5 @@ uncommitted work. Delete them yourself once you've checked them.
 4. **Session controller tests**: `ui/session.py` and `ui/onboarding.py` are
    the least-tested modules; their lifecycle bugs were found by review, not by
    tests. Add pytest-qt tests with a fake `PipelineBuilder` and `ArraySource`.
-5. **Time-aligned report charts** (pace and coverage drawn as charts, not
-   tables) and a "practise the slides you missed" rehearsal mode.
+5. **A "practise the slides you missed" rehearsal mode**, started from the
+   report's points to revisit (the report already charts pace and coverage).
