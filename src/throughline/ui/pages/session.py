@@ -17,8 +17,8 @@ from throughline.ui.kit.surfaces import (
     ProgressBar,
     ScrollPage,
     Skeleton,
-    StatusBadge,
 )
+from throughline.ui.shell import PageHeader
 from throughline.ui.tokens import SPACE, TYPE
 
 if TYPE_CHECKING:
@@ -132,6 +132,8 @@ class LivePage(ScrollPage):
 
     def __init__(self, hotkeys: HotkeySettings) -> None:
         super().__init__(760)
+        self.header = PageHeader("", eyebrow="Rehearsal", title_px=TYPE.title + 12)
+        self.body.addWidget(self.header)
         status_card = Card(padding=SPACE.xxl, spacing=SPACE.lg)
         top = QHBoxLayout()
         top.setSpacing(SPACE.md)
@@ -140,8 +142,6 @@ class LivePage(ScrollPage):
         self.status = QLabel("Listening")
         self.status.setFont(display_font(TYPE.title + 10))
         top.addWidget(self.status, 1)
-        self.mode_badge = StatusBadge("Rehearsal", "accent", dot=False)
-        top.addWidget(self.mode_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         status_card.body.addLayout(top)
         self.hint = label("Start presenting whenever you're ready.", "secondary", wrap=True)
         status_card.body.addWidget(self.hint)
@@ -225,10 +225,9 @@ class LivePage(ScrollPage):
         for key, row in self._shortcuts.items():
             row.keys.set_shortcut(getattr(hotkeys, key))
 
-    def set_mode(self, rehearsal: bool) -> None:
-        self.mode_badge.set_text(
-            "Rehearsal" if rehearsal else "Live", "accent" if rehearsal else "neutral"
-        )
+    def set_mode(self, *, rehearsal: bool, deck_title: str) -> None:
+        self.header.set_eyebrow("Rehearsal" if rehearsal else "Live session")
+        self.header.set_title(deck_title)
 
     def set_listening(self) -> None:
         self.dot.set_state("listening")

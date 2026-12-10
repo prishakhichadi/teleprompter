@@ -284,6 +284,11 @@ def test_live_page_reflects_state_and_hotkeys(qtbot) -> None:
     live.set_listening()
     assert live.pause.text() == "Pause listening"
     live.set_hotkeys(HotkeySettings(next_slide="<ctrl>+n"))
+    live.set_mode(rehearsal=True, deck_title="Cooler Cities")
+    assert live.header.title.text() == "Cooler Cities"
+    assert live.header.eyebrow.text() == "REHEARSAL"
+    live.set_mode(rehearsal=False, deck_title="Cooler Cities")
+    assert live.header.eyebrow.text() == "LIVE SESSION"
     preparing = PreparingPage()
     qtbot.addWidget(preparing)
     preparing.show_error("Couldn't start", "No microphone found.")

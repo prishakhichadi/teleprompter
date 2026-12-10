@@ -140,6 +140,7 @@ def capture_session(c: Capture, tag: str) -> None:
     c.save(w, f"preparing-error-{tag}")
     live = w._live
     live.set_listening()
+    live.set_mode(rehearsal=True, deck_title=w._deck.title if w._deck else "")
     live.set_slide(2, 5, "The urban heat island")
     for i in range(48):
         live.set_level(0.02 + 0.1 * abs(math.sin(i / 3)))

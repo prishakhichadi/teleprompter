@@ -498,7 +498,10 @@ class MainWindow(QMainWindow):
             return
         self._live.set_listening()
         self._live.hint.setText("Start presenting whenever you're ready.")
-        self._live.set_mode(self._settings.mode is Mode.REHEARSAL)
+        self._live.set_mode(
+            rehearsal=self._settings.mode is Mode.REHEARSAL,
+            deck_title=self._deck.title if self._deck else "",
+        )
         self._live.set_hotkeys(self._settings.hotkeys)
         self._live.show_error(self._session.hotkey_error or "")
         self._show(self._live)
