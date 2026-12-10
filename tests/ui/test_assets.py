@@ -21,6 +21,16 @@ def test_bundled_fonts_register(qapp) -> None:
     assert UI_FAMILY in families
 
 
+def _require_a_monospace_font() -> None:
+    """Qt's off-screen platform on Windows sees only the bundled fonts, so no
+    monospace font exists there to test against (the real Windows platform has
+    Consolas and Courier New)."""
+    from PySide6.QtGui import QFontDatabase
+
+    if not any(QFontDatabase.isFixedPitch(f) for f in QFontDatabase.families()):
+        pytest.skip("no monospace font installed in this test environment")
+
+
 def test_display_is_tight_inter_and_labels_are_monospace(qapp) -> None:
     display = display_font(40)
     assert (display.family(), display.weight()) == (UI_FAMILY, display.Weight.Bold)
@@ -28,6 +38,7 @@ def test_display_is_tight_inter_and_labels_are_monospace(qapp) -> None:
     label = mono_font(11)
     assert label.pixelSize() == 11
     assert label.letterSpacing() > 0
+    _require_a_monospace_font()
     assert QFontInfo(label).fixedPitch()
 
 
@@ -79,6 +90,7 @@ def test_labels_stay_monospace_when_the_system_names_a_missing_font(qapp, monkey
 
     from throughline.ui import assets
 
+    _require_a_monospace_font()
     monkeypatch.setattr(
         QFontDatabase, "systemFont", staticmethod(lambda _kind: QFont("No Such Mono"))
     )
