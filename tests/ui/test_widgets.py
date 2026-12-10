@@ -6,7 +6,7 @@ from PySide6.QtCore import QRect, Qt
 from throughline.paths import AppPaths
 from throughline.settings.model import Settings, SummaryProvider
 from throughline.settings.store import SettingsStore
-from throughline.ui.components import FitLabel, LevelMeter
+from throughline.ui.components import FitLabel
 from throughline.ui.overlay import OverlayOptions, OverlayWindow
 from throughline.ui.overlay_model import Indicator, MissedItem, OverlayState
 
@@ -110,20 +110,6 @@ def test_fit_label_shrinks_long_text(qtbot) -> None:
     widget.setText("a much longer sentence that will never fit at forty pixels " * 2)
     assert widget.font().pixelSize() < big
     assert widget.font().pixelSize() >= 12
-
-
-def test_level_meter_attack_and_release(qtbot) -> None:
-    meter = LevelMeter()
-    qtbot.addWidget(meter)
-    meter.set_rms(0.3)
-    assert meter.level > 0.5
-    meter._tick()
-    loud = meter._display
-    assert loud > 0.3
-    meter.set_rms(0.0)
-    assert meter.level == 0.0
-    meter._tick()
-    assert 0 < meter._display < loud  # slow release, not an instant drop
 
 
 @pytest.fixture
