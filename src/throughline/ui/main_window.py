@@ -45,7 +45,7 @@ from throughline.settings.model import Mode
 from throughline.slides.importers import SUPPORTED_SUFFIXES
 from throughline.ui.components import Card, LevelMeter, badge, button, hstack, label, set_tone
 from throughline.ui.session import SessionController
-from throughline.ui.theme import SPACE
+from throughline.ui.tokens import SPACE
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QCloseEvent, QDragEnterEvent, QDropEvent

@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from throughline.ui.components import FitLabel
 from throughline.ui.overlay_model import GHOST_VISIBLE_S, Indicator, OverlayState
-from throughline.ui.theme import DARK, MOTION, RADIUS, SPACE, TYPE
+from throughline.ui.tokens import MOTION, OVERLAY, RADIUS, SPACE, TYPE, rgba
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QKeyEvent, QMouseEvent, QPaintEvent
@@ -38,12 +38,12 @@ RESIZE_SETTLE_MS: Final = 400
 MAX_EXPANDED_MISSED: Final = 4
 
 _INDICATOR_COLORS: Final = {
-    Indicator.PREPARING: DARK.overlay_muted,
-    Indicator.LISTENING: DARK.accent,
-    Indicator.PAUSED: DARK.overlay_muted,
-    Indicator.UNSURE: DARK.attention,
-    Indicator.OFF_SCRIPT: DARK.overlay_muted,
-    Indicator.ERROR: DARK.attention,
+    Indicator.PREPARING: OVERLAY.text_secondary,
+    Indicator.LISTENING: OVERLAY.accent,
+    Indicator.PAUSED: OVERLAY.text_secondary,
+    Indicator.UNSURE: OVERLAY.attention,
+    Indicator.OFF_SCRIPT: OVERLAY.text_secondary,
+    Indicator.ERROR: OVERLAY.attention,
 }
 
 
@@ -112,12 +112,12 @@ class OverlayWindow(QWidget):
         meta.setSpacing(SPACE.sm)
         self._dot = QLabel()
         self._dot.setFixedSize(10, 10)
-        self._status = self._styled("", TYPE.overlay_meta, DARK.overlay_muted)
-        self._slide = self._styled("", TYPE.overlay_meta, DARK.overlay_muted)
-        self._missed_pill = self._styled("", TYPE.overlay_meta, DARK.attention, weight=600)
+        self._status = self._styled("", TYPE.overlay_meta, OVERLAY.text_secondary)
+        self._slide = self._styled("", TYPE.overlay_meta, OVERLAY.text_secondary)
+        self._missed_pill = self._styled("", TYPE.overlay_meta, OVERLAY.attention, weight=600)
         self._missed_pill.setVisible(False)
         self._privacy = self._styled(
-            self._options.privacy_label, TYPE.overlay_meta, DARK.overlay_muted
+            self._options.privacy_label, TYPE.overlay_meta, OVERLAY.text_secondary
         )
         for widget in (self._dot, self._status, self._slide):
             meta.addWidget(widget)
@@ -132,19 +132,19 @@ class OverlayWindow(QWidget):
         self._current.setTextFormat(Qt.TextFormat.PlainText)
         self._current.setText("Start speaking. Throughline will follow along.")
         self._current.setStyleSheet(
-            f"color: {DARK.overlay_text}; font-weight: 600; background: transparent;"
+            f"color: {OVERLAY.text}; font-weight: 600; background: transparent;"
         )
         self._current.setAccessibleName("Current point")
         root.addWidget(self._current, 1)
-        self._next = self._styled("", TYPE.overlay_next, DARK.overlay_muted)
+        self._next = self._styled("", TYPE.overlay_next, OVERLAY.text_secondary)
         self._next.setAccessibleName("Next point")
         root.addWidget(self._next)
 
-        self._ghost = self._styled("", TYPE.overlay_next, DARK.overlay_text)
+        self._ghost = self._styled("", TYPE.overlay_next, OVERLAY.text)
         self._ghost.setTextFormat(Qt.TextFormat.RichText)  # lines are escaped in _render
         self._ghost.setStyleSheet(
-            self._ghost.styleSheet()
-            + f"background: {DARK.attention_soft}; border-left: 3px solid {DARK.attention};"
+            self._ghost.styleSheet() + f"background: {rgba(OVERLAY.attention, 0.14)};"
+            f"border-left: 3px solid {OVERLAY.attention};"
             f"border-radius: {RADIUS.sm}px; padding: {SPACE.sm}px {SPACE.md}px;"
         )
         self._ghost.setVisible(False)
@@ -152,7 +152,7 @@ class OverlayWindow(QWidget):
         self._ghost.setGraphicsEffect(self._ghost_effect)
         root.addWidget(self._ghost)
 
-        self._details = self._styled("", TYPE.overlay_meta, DARK.overlay_muted)
+        self._details = self._styled("", TYPE.overlay_meta, OVERLAY.text_secondary)
         self._details.setVisible(False)
         root.addWidget(self._details)
 
@@ -259,7 +259,7 @@ class OverlayWindow(QWidget):
             lines = "<br>".join(f"↩ {html.escape(line)}" for line in state.ghost_lines)
             source = html.escape(f"{state.ghost_provider} summary")
             self._ghost.setText(
-                f"{lines}<br><span style='color:{DARK.overlay_muted}; font-size:small'>"
+                f"{lines}<br><span style='color:{OVERLAY.text_secondary}; font-size:small'>"
                 f"{source}</span>"
             )
 
@@ -285,8 +285,8 @@ class OverlayWindow(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         path = QPainterPath()
         path.addRoundedRect(self.rect().adjusted(1, 1, -1, -1), RADIUS.lg, RADIUS.lg)
-        painter.fillPath(path, QColor(DARK.overlay_background))
-        painter.setPen(QColor(DARK.border))
+        painter.fillPath(path, QColor(OVERLAY.card))
+        painter.setPen(QColor(OVERLAY.track))
         painter.drawPath(path)
 
     # ------------------------------------------------------------------ interaction

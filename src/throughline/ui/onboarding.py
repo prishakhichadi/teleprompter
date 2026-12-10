@@ -31,7 +31,7 @@ from throughline.services.factory import PipelineBuilder, required_models
 from throughline.stt.endpointing import SAMPLE_RATE
 from throughline.ui.components import LevelMeter, button, hstack, label
 from throughline.ui.session import microphone_index
-from throughline.ui.theme import SPACE
+from throughline.ui.tokens import SPACE
 
 if TYPE_CHECKING:
     import numpy.typing as npt

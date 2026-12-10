@@ -17,7 +17,8 @@ from throughline.services.telemetry import Telemetry
 from throughline.settings.store import SettingsStore
 from throughline.ui.assets import load_fonts
 from throughline.ui.platform import prefers_reduced_motion
-from throughline.ui.theme import ThemeMode, stylesheet
+from throughline.ui.theme import manager
+from throughline.ui.tokens import ThemeMode
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -43,11 +44,12 @@ def run(paths: AppPaths, argv: list[str]) -> int:
     app.setOrganizationName(ORGANIZATION)
     app.setApplicationVersion(__version__)
     app.setDesktopFileName(APP_ID)
-    app.setWindowIcon(QIcon.fromTheme("audio-input-microphone"))
     load_fonts()
-    app.setStyleSheet(stylesheet(system_theme()))
+    app.setWindowIcon(QIcon.fromTheme("audio-input-microphone"))
+    app.setStyle("Fusion")  # identical widget metrics on every OS; the theme does the rest
+    manager().apply(app, system_theme())
     QGuiApplication.styleHints().colorSchemeChanged.connect(
-        lambda _scheme: app.setStyleSheet(stylesheet(system_theme()))
+        lambda _scheme: manager().apply(app, system_theme())
     )
 
     crashes = CrashReporter(paths.logs / "crashes", __version__)

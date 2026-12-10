@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -17,16 +17,52 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from throughline.ui.theme import RADIUS, SPACE
+from throughline.ui.assets import display_font, ui_font
+from throughline.ui.tokens import RADIUS, SPACE, TRACK, TYPE
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 
+_ROLE_TONES: Final = {"secondary": "secondary", "muted": "muted", "caption": "muted"}
+
+
+def role_font(role: str) -> QFont:
+    """The font for a text role. Fonts live in code, never in the stylesheet."""
+    weight = QFont.Weight
+    if role == "display":
+        font = display_font(TYPE.display)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, TRACK.display)
+        return font
+    sizes: dict[str, tuple[int, QFont.Weight, float]] = {
+        "title": (TYPE.title, weight.DemiBold, TRACK.title),
+        "heading": (TYPE.heading, weight.DemiBold, TRACK.heading),
+        "subtitle": (TYPE.heading, weight.DemiBold, TRACK.heading),
+        "strong": (TYPE.body, weight.DemiBold, 0.0),
+        "body": (TYPE.body, weight.Normal, 0.0),
+        "secondary": (TYPE.body, weight.Normal, 0.0),
+        "muted": (TYPE.body, weight.Normal, 0.0),
+        "caption": (TYPE.caption, weight.Normal, 0.0),
+        "micro": (TYPE.micro, weight.DemiBold, TRACK.micro),
+    }
+    px, w, tracking = sizes.get(role, sizes["body"])
+    font = ui_font(px, w)
+    if tracking:
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, tracking)
+    return font
+
+
+def apply_role(widget: QWidget, role: str) -> None:
+    widget.setFont(role_font(role))
+    tone = _ROLE_TONES.get(role)
+    if tone:
+        widget.setProperty("tone", tone)
+
+
 def label(text: str = "", role: str | None = None, *, wrap: bool = False) -> QLabel:
-    widget = QLabel(text)
+    widget = QLabel(text.upper() if role == "micro" else text)
     if role:
-        widget.setProperty("role", role)
+        apply_role(widget, role)
     widget.setWordWrap(wrap)
     widget.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     return widget
