@@ -328,7 +328,10 @@ class ReportPage(ScrollPage):
         text.addStretch(1)
         row.addLayout(text, 1)
         hero.body.addLayout(row)
-        hero.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        # The headline and the stats wrap when narrow, so the card needs the height
+        # its contents ask for at the current width. A Fixed policy capped it at
+        # the wide height and cut the second row of stats off.
+        hero.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         return hero
 
     # ------------------------------------------------------------------ public API
