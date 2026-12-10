@@ -220,13 +220,18 @@ A second round, from the owner's rehearsal notes and screenshot:
   drive tracking (decision 36).
 - The interface looked generic; it was restyled (decision 38).
 
-Still open:
+A third round closed the accuracy items left from the rehearsal:
 
-- pypdf often extracts a page's real title last, so a PDF slide's "title" can
-  be its first bullet. Picking the line in the largest font would fix it.
-- Four-word headings like "Integration of the shadow" still score as key.
-- The embedding model loads on the first spoken phrase, which delays that
-  first match by about a second; it could be warmed when a session starts.
+- PDF slide titles are now the text set in the largest type, since slide apps
+  often store the title last (decision 39). All three rehearsal slides
+  imported with a bullet as their title before.
+- Outline headings of up to four words ("Images of the shadow") are labels,
+  not key points, when lines are nested under them (decision 40).
+- The embedding model loads while the session prepares, not on the first
+  phrase, which used to wait 0.8–1.4 s for it (decision 41).
+
+Still open: tuning on real recordings. Every threshold is still fitted to
+synthesized speech; see "Next 5 things".
 
 ## UI follow-ups
 
