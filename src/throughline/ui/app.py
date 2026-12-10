@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon
-from PySide6.QtWidgets import QApplication, QMessageBox, QPlainTextEdit
+from PySide6.QtWidgets import QApplication
 
 from throughline import __version__
 from throughline.branding import APP_ID, APP_NAME, ORGANIZATION
@@ -78,7 +78,7 @@ def run(paths: AppPaths, argv: list[str]) -> int:
             telemetry.track("onboarding_completed")
 
     window = MainWindow(settings, store, paths, reduced_motion=reduced_motion)
-    window.resize(880, 680)
+    window.resize(1180, 780)
     window.show()
     if open_sample:
         window.open_deck(sample_deck_path())
@@ -105,36 +105,43 @@ def _check_updates_in_background(notifier: _UpdateNotifier) -> None:
 def _show_update(release: Release, parent: object) -> None:
     from PySide6.QtWidgets import QWidget
 
-    answer = QMessageBox.information(
+    from throughline.ui.kit.feedback import Dialog
+
+    wanted = Dialog.confirm(
         parent if isinstance(parent, QWidget) else None,
-        "Update available",
-        f"{APP_NAME} {release.version} is available (you have {__version__}).",
-        QMessageBox.StandardButton.Open | QMessageBox.StandardButton.Close,
+        f"{APP_NAME} {release.version} is available",
+        f"You have {__version__}. The download page has what's new.",
+        confirm="Open download page",
+        cancel="Not now",
     )
-    if answer == QMessageBox.StandardButton.Open:
+    if wanted:
         QDesktopServices.openUrl(QUrl(release.url))
 
 
 def _offer_crash_reports(crashes: CrashReporter, parent: object) -> None:
     from PySide6.QtWidgets import QWidget
 
+    from throughline.ui.kit.feedback import Dialog
+    from throughline.ui.kit.inputs import TextArea
+
     for path in crashes.pending()[-1:]:
         report = _read(path)
-        box = QMessageBox(parent if isinstance(parent, QWidget) else None)
-        box.setWindowTitle("Throughline closed unexpectedly")
-        box.setText(
-            "Would you like to report it? Review the details below first: they contain no "
-            "audio, and your home folder name is removed, but an error message can include "
-            "a file name or a few words of text. Reporting opens a pre-filled GitHub issue "
-            "that you can edit before submitting."
-        )
-        details = QPlainTextEdit(report)
+        details = TextArea()
+        details.setPlainText(report)
         details.setReadOnly(True)
-        box.layout().addWidget(details)  # type: ignore[union-attr]
-        report_button = box.addButton("Review and report…", QMessageBox.ButtonRole.AcceptRole)
-        box.addButton("Don't report", QMessageBox.ButtonRole.RejectRole)
-        box.exec()
-        if box.clickedButton() is report_button:
+        details.setMinimumHeight(180)
+        dialog = Dialog(
+            parent if isinstance(parent, QWidget) else None,
+            "Throughline closed unexpectedly",
+            "Would you like to report it? The details below contain no audio, and your home "
+            "folder name is removed, but an error can include a file name or a few words. "
+            "Reporting opens a GitHub issue you can edit before submitting.",
+            tone="attention",
+            confirm="Review and report…",
+            cancel="Don't report",
+            details=details,
+        )
+        if dialog.exec():
             QDesktopServices.openUrl(QUrl(issue_url(report)))
     for path in crashes.pending():
         crashes.dismiss(path)
