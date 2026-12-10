@@ -49,9 +49,20 @@ def test_cache_avoids_reembedding(tmp_path: Path) -> None:
     second = BagOfWordsEmbedder()
     matcher = ScriptMatcher(_deck(), second, cache)
     matcher.prepare()
-    assert second.calls == 0
+    assert second.texts_encoded < first.texts_encoded
     matcher.score("tree")
-    assert second.calls == 1
+    assert second.calls == 2
+
+
+def test_prepare_loads_the_model_even_when_the_deck_is_cached(tmp_path: Path) -> None:
+    """With cached embeddings the model used to load on the first spoken phrase,
+    holding that first match back by about a second."""
+    cache = EmbeddingCache(tmp_path)
+    ScriptMatcher(_deck(), BagOfWordsEmbedder(), cache).prepare()
+    embedder = BagOfWordsEmbedder()
+    ScriptMatcher(_deck(), embedder, cache).prepare()
+    assert embedder.calls == 1
+    assert embedder.texts_encoded == 1
 
 
 def test_cache_ignores_corrupt_files(tmp_path: Path) -> None:

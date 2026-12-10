@@ -59,6 +59,9 @@ class ScriptMatcher:
         if cached is not None:
             self._matrix = cached
             logger.info("Loaded %d script embeddings from cache", len(self._phrasings))
+            # The deck needs no model, but every spoken phrase does: load it now,
+            # not on the first phrase, where it held the first match back ~1 s.
+            self._embedder.encode(self._phrasings[:1] or ["warm up"])
             return
         self._matrix = self._embedder.encode(self._phrasings)
         if self._cache is not None:

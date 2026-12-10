@@ -28,9 +28,11 @@ class BagOfWordsEmbedder:
 
     def __init__(self) -> None:
         self.calls = 0
+        self.texts_encoded = 0
 
     def encode(self, texts: Sequence[str]) -> npt.NDArray[np.float32]:
         self.calls += 1
+        self.texts_encoded += len(texts)
         vectors = np.zeros((len(texts), DIMENSIONS), dtype=np.float32)
         for row, text in enumerate(texts):
             for word in content_words(text):
