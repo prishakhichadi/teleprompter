@@ -100,6 +100,20 @@ All on an Apple M1 (8 GB), CPU only. Details and alternatives are in the ADRs.
 | 10 dB SNR noise | 0.84 | 1.00 | 0.93 | 12.4 % | – |
 | 10 dB SNR, no hotwords | 0.80 | 1.00 | 0.93 | 13.1 % | – |
 
+**After the UI redesign** (re-measured 2026-12-10, same machine):
+
+| Metric | Before redesign | After redesign |
+|---|---|---|
+| Phrase end → position update (p50 / p95 / max) | 0.86 / 1.00 / 1.09 s | 0.87 / 1.02 / 1.29 s |
+| Overlay update and repaint (p50 / p95, 200 updates) | not measured | 3.3 / 6.1 ms |
+| Time to first window (5 runs) | 0.95–1.07 s | 0.78–1.16 s |
+
+The engine didn't change; the redesigned overlay adds a few milliseconds per
+update. The higher worst case came from a run that shared the CPU with test
+and screenshot jobs, so treat it as an upper bound; re-run
+`uv run python eval/run_audio_eval.py --realtime` on an idle machine to confirm.
+Precision, recall and WER matched the earlier run (0.89 / 1.00 / 7.4 %).
+
 The synthetic voices are cleaner than real rooms, so expect real-world numbers
 to be somewhat lower. Real recordings are the most valuable next addition.
 
