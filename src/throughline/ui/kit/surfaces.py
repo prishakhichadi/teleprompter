@@ -300,10 +300,15 @@ class SectionHeader(QWidget):
         super().__init__(parent)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SPACE.md)
         self.label = label(text, "micro")
         self.label.setProperty("tone", "muted")
         layout.addWidget(self.label)
-        layout.addStretch(1)
+        # A hairline runs from the label to the edge, like an annotation's leader line.
+        rule = QFrame()
+        rule.setProperty("role", "divider")
+        rule.setFixedHeight(1)
+        layout.addWidget(rule, 1, Qt.AlignmentFlag.AlignVCenter)
         if trailing is not None:
             layout.addWidget(trailing)
 

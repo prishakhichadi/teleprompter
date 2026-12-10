@@ -4,8 +4,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from PySide6.QtCore import QPoint, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QRadialGradient,
+)
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -23,7 +31,16 @@ from throughline.ui.kit.buttons import Keycaps
 from throughline.ui.kit.surfaces import StatusBadge
 from throughline.ui.motion import Tween, animate_property, fade_in, reduced_motion
 from throughline.ui.theme import current, manager
-from throughline.ui.tokens import MOTION, RADIUS, SPACE, TYPE, mix
+from throughline.ui.tokens import (
+    BRAND_GRADIENT,
+    DARK,
+    MOTION,
+    RADIUS,
+    SPACE,
+    TYPE,
+    ThemeMode,
+    mix,
+)
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QKeyEvent, QMouseEvent, QPaintEvent
@@ -196,7 +213,7 @@ class Sidebar(QFrame):
         mark.setSpacing(SPACE.sm)
         mark.addWidget(_Mark())
         name = QLabel(APP_NAME)
-        name.setFont(display_font(24))
+        name.setFont(display_font(19))
         mark.addWidget(name)
         mark.addStretch(1)
         layout.addLayout(mark)
@@ -255,7 +272,8 @@ _UNAVAILABLE: Final = {
 
 
 class _Mark(QWidget):
-    """The app mark: a teal thread running through three dots (the points of a talk)."""
+    """The app mark: a thread running through three points of a talk, on a
+    lilac-to-periwinkle tile."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -263,19 +281,76 @@ class _Mark(QWidget):
         manager().changed.connect(self.update)
 
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt override
-        p = current()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(p.accent))
+        tile = QLinearGradient(0, 0, 22, 22)
+        tile.setColorAt(0.0, QColor(BRAND_GRADIENT[0]))
+        tile.setColorAt(1.0, QColor(BRAND_GRADIENT[1]))
+        painter.setBrush(tile)
         painter.drawRoundedRect(QRectF(0, 0, 22, 22), 6, 6)
-        painter.setPen(
-            QPen(QColor(p.on_accent), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-        )
-        painter.drawLine(QPoint(5, 11), QPoint(17, 11))
-        painter.setBrush(QColor(p.on_accent))
-        for x in (6, 11, 16):
-            painter.drawEllipse(QRectF(x - 1.8, 11 - 1.8, 3.6, 3.6))
+        ink = QColor(DARK.on_accent)
+        # The thread dips through the middle point: a talk that keeps its line.
+        thread = QPainterPath(QPointF(4.5, 13))
+        thread.cubicTo(QPointF(8, 13), QPointF(8, 9), QPointF(11, 9))
+        thread.cubicTo(QPointF(14, 9), QPointF(14, 13), QPointF(17.5, 13))
+        painter.setPen(QPen(ink, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(thread)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(ink)
+        for x, y in ((5, 13), (11, 9), (17, 13)):
+            painter.drawEllipse(QRectF(x - 1.9, y - 1.9, 3.8, 3.8))
+
+
+class Backdrop(QWidget):
+    """The canvas behind the pages: a faint dot grid under a soft frosted glow.
+
+    The grid is the only texture in the app and fades out toward the bottom, so
+    it never competes with content; the glow sits behind the page header.
+    """
+
+    GRID_PX: Final = 22
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        manager().changed.connect(self.update)
+
+    def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        paint_frost(painter, QRectF(self.rect()))
+
+
+def paint_frost(painter: QPainter, rect: QRectF, grid_px: int = Backdrop.GRID_PX) -> None:
+    """The canvas, a soft lilac glow from the top right and a dot grid fading down."""
+    p = current()
+    dark = manager().mode is ThemeMode.DARK
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.fillRect(rect, QColor(p.canvas))
+
+    centre = QPointF(rect.width() * 0.78, -rect.height() * 0.1)
+    glow = QRadialGradient(centre, rect.width() * 0.7)
+    for stop, color, alpha in (
+        (0.0, BRAND_GRADIENT[0], 0.16 if dark else 0.20),
+        (0.45, BRAND_GRADIENT[1], 0.05 if dark else 0.07),
+        (1.0, BRAND_GRADIENT[1], 0.0),
+    ):
+        tint = QColor(color)
+        tint.setAlphaF(alpha)
+        glow.setColorAt(stop, tint)
+    painter.fillRect(rect, glow)
+
+    dot = QColor(p.text)
+    painter.setPen(Qt.PenStyle.NoPen)
+    fade_end = rect.height() * 0.55
+    for row in range(int(fade_end // grid_px) + 1):
+        y = grid_px / 2 + row * grid_px
+        strength = max(0.0, 1.0 - y / fade_end)
+        dot.setAlphaF((0.07 if dark else 0.09) * strength)
+        painter.setBrush(dot)
+        for col in range(int(rect.width() // grid_px) + 1):
+            painter.drawEllipse(QPointF(grid_px / 2 + col * grid_px, y), 0.9, 0.9)
 
 
 class AnimatedStack(QStackedWidget):
@@ -297,7 +372,7 @@ class AnimatedStack(QStackedWidget):
 
 
 class PageHeader(QWidget):
-    """A page title row: optional eyebrow, serif title, subtitle, trailing actions."""
+    """A page title row: optional eyebrow, bold title, subtitle, trailing actions."""
 
     def __init__(
         self,
@@ -316,7 +391,7 @@ class PageHeader(QWidget):
         text = QVBoxLayout()
         text.setSpacing(SPACE.xs)
         self.eyebrow = label(eyebrow, "micro")
-        self.eyebrow.setProperty("tone", "muted")
+        self.eyebrow.setProperty("tone", "accent")
         self.eyebrow.setVisible(bool(eyebrow))
         text.addWidget(self.eyebrow)
         self.title = QLabel(title)

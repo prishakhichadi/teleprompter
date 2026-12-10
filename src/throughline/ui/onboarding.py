@@ -39,7 +39,7 @@ from throughline.ui.kit.meters import MicVisualizer
 from throughline.ui.kit.surfaces import Card, IconTile, ProgressBar, StatusBadge
 from throughline.ui.motion import curve, reduced_motion
 from throughline.ui.session import microphone_index
-from throughline.ui.shell import AnimatedStack
+from throughline.ui.shell import AnimatedStack, paint_frost
 from throughline.ui.theme import current, manager
 from throughline.ui.tokens import LINE, MOTION, SPACE, TYPE, Easing
 
@@ -221,6 +221,10 @@ def _title(text: str, px: int = TYPE.title + 12) -> QLabel:
 class Onboarding(QDialog):
     """Returns updated settings via ``result_settings()``; ``wants_sample`` says
     whether the user chose to try the sample deck at the end."""
+
+    def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        paint_frost(painter, QRectF(self.rect()))
 
     _download_progress = Signal(str, float, str)
     _download_done = Signal(str)

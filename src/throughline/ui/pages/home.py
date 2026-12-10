@@ -299,6 +299,7 @@ class HomePage(ScrollPage):
         self.header = PageHeader(
             "Presentations",
             "Rehearse any deck. Throughline keeps your place while you speak.",
+            eyebrow="Library",
             actions=self._header_actions,
         )
         self.body.addWidget(self.header)

@@ -47,7 +47,7 @@ from throughline.ui.pages.home import HomePage, file_exists, summarize
 from throughline.ui.pages.report import ReportPage
 from throughline.ui.pages.session import LivePage, PreparingPage
 from throughline.ui.session import SessionController
-from throughline.ui.shell import AnimatedStack, Sidebar
+from throughline.ui.shell import AnimatedStack, Backdrop, Sidebar
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -100,12 +100,16 @@ class MainWindow(QMainWindow):
         self._sidebar.palette_requested.connect(self.open_palette)
         self._privacy_badge = self._sidebar.privacy
         self._pages = AnimatedStack()
+        backdrop = Backdrop()
+        stage = QHBoxLayout(backdrop)
+        stage.setContentsMargins(0, 0, 0, 0)
+        stage.addWidget(self._pages)
         shell = QWidget()
         row = QHBoxLayout(shell)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
         row.addWidget(self._sidebar)
-        row.addWidget(self._pages, 1)
+        row.addWidget(backdrop, 1)
         self.setCentralWidget(shell)
         self.toasts = ToastHost(shell)
         self._home = self._build_home()
