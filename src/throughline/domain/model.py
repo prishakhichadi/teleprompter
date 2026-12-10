@@ -71,6 +71,11 @@ class Point:
         return Importance.NORMAL
 
     @property
+    def is_title(self) -> bool:
+        """The slide's title, tracked so reading it anchors the slide's start."""
+        return self.id.endswith(".t")
+
+    @property
     def phrasings(self) -> tuple[str, ...]:
         """The text followed by all aliases."""
         return (self.text, *self.aliases)

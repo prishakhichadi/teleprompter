@@ -1,18 +1,18 @@
 {
   "slide_sync": {
-    "position_accuracy": 0.9877,
+    "position_accuracy": 0.9898,
     "adlib_stability": 1.0,
-    "alert_precision": 0.9375,
-    "alert_recall": 0.9375,
-    "coverage_recall": 0.9524,
+    "alert_precision": 0.9412,
+    "alert_recall": 0.9412,
+    "coverage_recall": 0.9604,
     "transient_alerts": 1
   },
   "no_sync": {
-    "position_accuracy": 0.9877,
+    "position_accuracy": 0.9898,
     "adlib_stability": 1.0,
-    "alert_precision": 0.9412,
+    "alert_precision": 0.9444,
     "alert_recall": 1.0,
-    "coverage_recall": 0.9524,
+    "coverage_recall": 0.9604,
     "transient_alerts": 0
   }
 }

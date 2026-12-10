@@ -1,0 +1,9 @@
+{
+  "title": "How memory works",
+  "slides": [
+    {"title": "How memory works", "bullets": ["Memory is a process, not a place", "Three stages: encoding, storage and retrieval"], "notes": ""},
+    {"title": "Memories are not stored in one spot", "bullets": ["The hippocampus binds a new experience together", "The details are spread across the cortex", "Sleep moves memories into long-term storage", "Where memories are stored in the brain"], "notes": ""},
+    {"title": "Forgetting is useful", "bullets": ["We forget most details within a day", "Forgetting clears room for what matters", "Retrieval practice slows forgetting down", "Why forgetting is good for us"], "notes": ""},
+    {"title": "Remembering changes the memory", "bullets": ["Each recall rebuilds the memory from parts", "A rebuilt memory can pick up errors", "Eyewitness accounts drift over time", "How remembering changes what we remember"], "notes": ""}
+  ]
+}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final
 
 from throughline.domain.importance import score_importance
@@ -19,6 +19,8 @@ ALIAS_MIN_OVERLAP: Final = 0.3
 
 UNSPOKEN_BULLET_IMPORTANCE: Final = 0.2
 """Bullets that never appear in the script are often read by the audience, not said."""
+TITLE_REPEAT_OVERLAP: Final = 0.8
+"""A title this close to the slide's first line is already tracked through it."""
 
 _SLIDE_MARKER: Final = re.compile(
     r"^\s*(?:#+\s*)?(?:\[?\s*slide\s*(\d{1,3})\s*\]?|\[(\d{1,3})\])\s*[:.\-–—]?\s*",
@@ -131,15 +133,28 @@ def _points_for_slide(slide: Slide, spoken_text: str, source: PointSource) -> li
                 importance=importance,
             )
         )
-    if not points and slide.title.strip():
-        points.append(
-            Point(
-                id=f"s{slide.index}.t",
-                slide_index=slide.index,
-                order=0,
-                text=slide.title.strip(),
-                source=PointSource.SLIDE,
-                importance=UNSPOKEN_BULLET_IMPORTANCE,
-            )
-        )
-    return points
+    return _with_title(slide, points)
+
+
+def _with_title(slide: Slide, points: list[Point]) -> list[Point]:
+    """Put the slide's title first, as a point that anchors the slide's start.
+
+    Presenters often open a slide by reading its title. Without it the title
+    matched whatever line elsewhere shared its words, which could pull the
+    position to the bottom of the slide (or to another slide). It is low
+    importance: never reported missed and not counted in coverage. A title the
+    slide opens by saying anyway (its first line repeats it) adds nothing and
+    is left out; one echoed further down still anchors the top of the slide.
+    """
+    title = strip_bullet(slide.title)
+    if not title or (points and lexical_overlap(title, points[0].text) >= TITLE_REPEAT_OVERLAP):
+        return points
+    anchor = Point(
+        id=f"s{slide.index}.t",
+        slide_index=slide.index,
+        order=0,
+        text=title,
+        source=PointSource.SLIDE,
+        importance=UNSPOKEN_BULLET_IMPORTANCE,
+    )
+    return [anchor, *(replace(p, order=p.order + 1) for p in points)]

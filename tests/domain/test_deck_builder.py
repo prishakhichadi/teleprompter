@@ -39,8 +39,27 @@ def test_title_only_slide_contributes_title_point() -> None:
 
 def test_bullets_only_slide_uses_bullets_as_points() -> None:
     deck = build_deck([Slide(0, "Inputs", ("Water from roots", "Light from the sun"))])
-    assert [p.id for p in deck] == ["s0.b0", "s0.b1"]
-    assert all(p.tier is not Importance.LOW for p in deck)
+    assert [p.id for p in deck] == ["s0.t", "s0.b0", "s0.b1"]
+    assert all(p.tier is not Importance.LOW for p in deck if p.id != "s0.t")
+
+
+def test_title_anchors_the_start_of_its_slide() -> None:
+    """Reading a slide's title used to match a line elsewhere, often far down."""
+    deck = build_deck(
+        [
+            Slide(0, "➢ The shadow is not seen directly", ("We see it in other people.",)),
+            Slide(1, "Calvin cycle", ("The Calvin cycle fixes carbon",)),
+            Slide(2, "Forgetting is useful", ("We forget fast", "Why forgetting is useful")),
+        ]
+    )
+    title = deck.points[0]
+    assert (title.id, title.text, title.order) == ("s0.t", "The shadow is not seen directly", 0)
+    assert title.tier is Importance.LOW  # never reported missed, not in coverage
+    assert deck.point("s0.b0").order == 1
+    # A title the slide opens with is tracked through that first line instead...
+    assert [p.id for p in deck.points_on(1)] == ["s1.b0"]
+    # ...but one echoed at the bottom still anchors the top, or reading it jumps there.
+    assert deck.points_on(2)[0].id == "s2.t"
 
 
 def test_pasted_script_overrides_notes_in_order() -> None:

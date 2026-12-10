@@ -1,0 +1,26 @@
+{
+  "description": "Lecturer who opens every slide by reading its title, then works down the bullets. Each slide ends on a line that echoes its title, so a title read aloud used to jump to the bottom of the slide. Skips the eyewitness point.",
+  "deck": "lecture_statement_titles",
+  "voice": "Daniel",
+  "rate_wpm": 165,
+  "utterances": [
+    {"slide": 0, "text": "Today, how memory works.", "covers": ["s0.t"]},
+    {"slide": 0, "text": "The first thing to know is that memory is a process, it isn't a place in your head.", "covers": ["s0.b0"]},
+    {"slide": 0, "text": "It happens in three stages: encoding, storage and then retrieval.", "covers": ["s0.b1"]},
+    {"slide": 1, "text": "Memories are not stored in one spot.", "covers": ["s1.t"]},
+    {"slide": 1, "text": "The hippocampus ties a new experience together.", "covers": ["s1.b0"]},
+    {"slide": 1, "text": "But the details themselves are spread out across the cortex.", "covers": ["s1.b1"]},
+    {"slide": 1, "text": "While we sleep, memories get moved into long-term storage.", "covers": ["s1.b2"]},
+    {"slide": 1, "text": "So that's where memories live in the brain.", "covers": ["s1.b3"]},
+    {"slide": 2, "text": "Forgetting is useful.", "covers": ["s2.t"]},
+    {"slide": 2, "text": "Within a day we lose most of the details.", "covers": ["s2.b0"]},
+    {"slide": 2, "text": "And that clears room for the things that matter.", "covers": ["s2.b1"]},
+    {"slide": 2, "text": "Practising retrieval slows the forgetting down.", "covers": ["s2.b2"]},
+    {"slide": 2, "text": "That's why forgetting is actually good for us.", "covers": ["s2.b3"]},
+    {"slide": 3, "text": "Remembering changes the memory.", "covers": ["s3.t"]},
+    {"slide": 3, "text": "Every time you recall something, you rebuild it from parts.", "covers": ["s3.b0"]},
+    {"slide": 3, "text": "And a rebuilt memory can pick up mistakes.", "covers": ["s3.b1"]},
+    {"slide": 3, "text": "So remembering changes what we remember.", "covers": ["s3.b3"]}
+  ],
+  "expected_missed": ["s3.b2"]
+}

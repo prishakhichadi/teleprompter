@@ -213,3 +213,35 @@ def test_rejects_wrong_score_shape_and_handles_empty_deck() -> None:
     assert empty.update(np.zeros(0, dtype=np.float32), at=0.0) == []
     assert empty.predict_next() is None
     assert empty.set_slide(3, 0.0, MANUAL)
+
+
+def test_a_title_must_clearly_beat_a_line_to_win() -> None:
+    points = (
+        Point("s0.t", 0, 0, "Street trees", PointSource.SLIDE, 0.2),
+        Point("s0.b0", 0, 1, "Trees cool streets through shade", PointSource.SLIDE, 0.75),
+    )
+    deck = Deck("t", (Slide(0, "Street trees"),), points)
+    tracker = Tracker(deck, TrackerConfig(adaptive=False))
+    # A broad title that only edges out the line loses to it...
+    tracker.update(np.array([0.7, 0.65], dtype=np.float32), at=1.0)
+    assert tracker.current_point is not None
+    assert tracker.current_point.id == "s0.b0"
+    # ...but reading the title itself still lands on it.
+    tracker = Tracker(deck, TrackerConfig(adaptive=False))
+    tracker.update(np.array([0.95, 0.5], dtype=np.float32), at=1.0)
+    assert tracker.current_point is not None
+    assert tracker.current_point.id == "s0.t"
+
+
+def test_titles_do_not_drag_down_the_noise_floor() -> None:
+    titles = [Point(f"s{i}.t", i, 0, f"Title {i}", PointSource.SLIDE, 0.2) for i in range(4)]
+    lines = [Point(f"s{i}.b0", i, 1, f"line {i}", PointSource.SLIDE, 0.75) for i in range(4)]
+    deck = Deck(
+        "t",
+        tuple(Slide(i) for i in range(4)),
+        tuple(p for pair in zip(titles, lines, strict=True) for p in pair),
+    )
+    tracker = Tracker(deck, TrackerConfig(min_window_for_noise=1))
+    scores = np.array([0.0, 0.3, 0.0, 0.3, 0.0, 0.3, 0.0, 0.9], dtype=np.float32)
+    tracker.update(scores, at=1.0)
+    assert tracker.effective_match_threshold() == pytest.approx(0.3 + 0.12, abs=0.01)

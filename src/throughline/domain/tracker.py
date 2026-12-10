@@ -67,6 +67,8 @@ class TrackerConfig:
     per_slide_penalty: float = 0.06
     max_slide_penalty: float = 0.2
     covered_penalty: float = 0.04
+    title_penalty: float = 0.1
+    """Slide titles are broad: one must beat a line's match by this much to win."""
     missed_grace_points: int = 1
     """How many points past a gap the speaker must be before it counts as skipped."""
     alert_min_tier: Importance = Importance.NORMAL
@@ -99,11 +101,13 @@ class Tracker:
     _states: list[_PointState] = field(init=False)
     _noise: deque[float] = field(init=False)
     _slide_of: npt.NDArray[np.int32] = field(init=False)
+    _is_title: npt.NDArray[np.bool_] = field(init=False)
 
     def __post_init__(self) -> None:
         self._states = [_PointState() for _ in self.deck.points]
         self._noise = deque(maxlen=self.config.noise_window)
         self._slide_of = np.array([p.slide_index for p in self.deck.points], dtype=np.int32)
+        self._is_title = np.array([p.is_title for p in self.deck.points], dtype=bool)
 
     # ------------------------------------------------------------------ queries
 
@@ -230,6 +234,7 @@ class Tracker:
         ).astype(np.float32)
         covered = np.array([s.covered for s in self._states], dtype=bool)
         penalty[covered] += config.covered_penalty
+        penalty[self._is_title] += config.title_penalty
         return penalty
 
     def _observe_noise(self, scores: Scores, best: int) -> None:
@@ -239,6 +244,9 @@ class Tracker:
         unrelated = np.ones(len(scores), dtype=bool)
         unrelated[np.argsort(scores)[-3:]] = False
         unrelated[best] = False
+        unrelated[self._is_title] = False  # short titles look unlike everything
+        if not unrelated.any():
+            return
         self._noise.append(float(np.percentile(scores[unrelated], self.config.noise_percentile)))
 
     def _cover(self, index: int, score: float, at: float) -> list[Event]:

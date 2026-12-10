@@ -63,7 +63,8 @@ class CalibrationResult:
 
 
 def passage_deck() -> Deck:
-    return build_deck([Slide(0, "Calibration", (), " ".join(PASSAGE))], title="Calibration")
+    # No slide title: the reader never says one, and it would skew the measurement.
+    return build_deck([Slide(0, "", (), " ".join(PASSAGE))], title="Calibration")
 
 
 def level_dbfs(samples: npt.NDArray[np.float32]) -> float:
