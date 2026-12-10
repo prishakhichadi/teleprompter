@@ -8,8 +8,9 @@ section (a Markdown/Word heading or a blank-line-separated block).
 from __future__ import annotations
 
 import logging
+import math
 import re
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from throughline.domain.model import Slide
 from throughline.domain.segmentation import split_blocks, strip_bullet
@@ -120,21 +121,27 @@ def load_docx_script(path: Path) -> list[Slide]:
 
 
 def load_pdf_slides(path: Path) -> list[Slide]:
-    """Each page becomes a slide: first line is the title, the rest are bullets."""
+    """Each page becomes a slide. The title is the text set clearly larger than the
+    rest; a page in one size takes its first line. Everything else is bullets."""
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
 
     try:
         reader = PdfReader(str(path))
-        pages = [page.extract_text() or "" for page in reader.pages]
+        pages = [_pdf_page_lines(page) for page in reader.pages]
     except (PdfReadError, OSError, ValueError) as exc:
         raise DeckImportError(
             f"{path.name} is not a readable PDF.", fix="Export the slides to PDF again."
         ) from exc
     slides: list[Slide] = []
-    for text in pages:
-        lines = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
-        title, bullets = (strip_bullet(lines[0]), tuple(lines[1:])) if lines else ("", ())
+    for lines, heading in pages:
+        if heading:
+            title = strip_bullet(" ".join(heading))
+            bullets = tuple(line for line in lines if line not in heading)
+        elif lines:
+            title, bullets = strip_bullet(lines[0]), tuple(lines[1:])
+        else:
+            title, bullets = "", ()
         slides.append(Slide(len(slides), title, bullets, ""))
     if not any(s.title or s.bullets for s in slides):
         raise DeckImportError(
@@ -142,3 +149,34 @@ def load_pdf_slides(path: Path) -> list[Slide]:
             fix="Export from your slide app with text, or use the .pptx instead.",
         )
     return slides
+
+
+TITLE_SIZE_RATIO: Final = 1.2
+"""Text this much larger than the page's usual size is its title."""
+
+
+def _pdf_page_lines(page: Any) -> tuple[list[str], list[str]]:
+    """The page's text lines in extraction order, and the lines that form its title.
+
+    Slide apps often store the title placeholder after the body, so extraction
+    order alone puts it last. Type size is a steadier signal.
+    """
+    runs: list[tuple[float, str]] = []
+
+    def visit(text: str, cm: Any, tm: Any, _font: Any, size: float) -> None:
+        clean = " ".join(text.split())
+        if clean:
+            scale = math.hypot(tm[0], tm[1]) * math.hypot(cm[0], cm[1])
+            runs.append((float(size) * (scale or 1.0), clean))
+
+    text = page.extract_text(visitor_text=visit) or ""
+    lines = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+    if not runs:
+        return lines, []
+    sizes = sorted(size for size, _ in runs)
+    usual, largest = sizes[len(sizes) // 2], sizes[-1]
+    if largest < usual * TITLE_SIZE_RATIO:
+        return lines, []
+    big = {clean for size, clean in runs if size >= largest / TITLE_SIZE_RATIO}
+    heading = [line for line in lines if line in big or strip_bullet(line) in big]
+    return lines, heading
