@@ -1,4 +1,8 @@
-"""Render the app icon from the brand mark: packaging/icons/Throughline.{icns,ico,png}.
+"""Render the app icon and logo from the brand mark.
+
+Writes packaging/icons/Throughline.{icns,ico,png} and the logo as SVG for the
+README (docs/images/mark.svg) and the website (site/images/mark.svg, also its
+favicon).
 
     QT_QPA_PLATFORM=offscreen uv run python scripts/build_icons.py
 
@@ -10,13 +14,14 @@ only) builds the .icns; the .ico and .png are written everywhere.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,12 +98,39 @@ def build_ico(out: Path) -> None:
         big.unlink(missing_ok=True)
 
 
+LOGO_TARGETS = (ROOT / "docs" / "images" / "mark.svg", ROOT / "site" / "images" / "mark.svg")
+LOGO_PX = 220
+
+
+def build_logo(out: Path) -> None:
+    """The mark as an SVG, the tile filling the canvas (no icon grid margin)."""
+    from PySide6.QtSvg import QSvgGenerator
+
+    generator = QSvgGenerator()
+    generator.setFileName(str(out))
+    generator.setSize(QSize(LOGO_PX, LOGO_PX))
+    generator.setViewBox(QRect(0, 0, LOGO_PX, LOGO_PX))
+    generator.setTitle("Throughline")
+    painter = QPainter(generator)
+    paint_mark(painter, QRectF(0, 0, LOGO_PX, LOGO_PX))
+    painter.end()
+    # Qt sizes the file in millimetres; plain pixels scale as an <img> expects.
+    text = out.read_text(encoding="utf-8")
+    text = re.sub(
+        r'width="[0-9.]+mm" height="[0-9.]+mm"', f'width="{LOGO_PX}" height="{LOGO_PX}"', text
+    )
+    out.write_text(text.replace("<desc>Generated with Qt</desc>\n", ""), encoding="utf-8")
+
+
 def main() -> int:
     _app = QGuiApplication(sys.argv[:1])
     OUT.mkdir(parents=True, exist_ok=True)
     render(CANVAS, shadow=True).save(str(OUT / "Throughline.png"))
     build_icns(OUT / "Throughline.icns")
     build_ico(OUT / "Throughline.ico")
+    for target in LOGO_TARGETS:
+        build_logo(target)
+        print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KB")
     for path in sorted(OUT.iterdir()):
         print(f"{path.relative_to(ROOT)}  {path.stat().st_size // 1024} KB")
     return 0

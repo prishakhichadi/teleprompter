@@ -8,6 +8,7 @@
 <meta property="og:title" content="Throughline">
 <meta property="og:description" content="Never lose your place or forget a key point again. Free, open source, runs on your computer.">
 <meta property="og:image" content="images/overlay-rehearsal.png">
+<link rel="icon" href="images/mark.svg" type="image/svg+xml">
 <style>
   :root { --bg:#ECEEF3; --surface:#FFFFFF; --text:#0E1016; --muted:#474B5B; --accent:#6236CC; --border:#D9DCE5; }
   @media (prefers-color-scheme: dark) {
@@ -27,6 +28,9 @@
   .button.primary { background: var(--accent); color: var(--bg); }
   .button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
   img { max-width:100%; border-radius: 14px; border: 1px solid var(--border); }
+  .brand { display:flex; align-items:center; gap:10px; margin: 0 0 40px;
+           font-weight:700; font-size:1.15rem; letter-spacing:-0.02em; }
+  .brand img { border:0; border-radius:0; }
   .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
   .card { background: var(--surface); border:1px solid var(--border); border-radius: 14px; padding: 20px 22px; }
   .card h3 { margin: 0 0 6px; font-size: 1.05rem; }
@@ -40,6 +44,7 @@
 </head>
 <body>
 <main>
+  <div class="brand"><img src="images/mark.svg" width="32" height="32" alt="">Throughline</div>
   <h1>Never lose your place or forget a key point again.</h1>
   <p class="lead">Throughline listens while you present and follows your script, even when you
   paraphrase. It quietly shows what you're on, what's next, and anything you skipped. Free, open

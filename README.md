@@ -1,3 +1,5 @@
+<img src="docs/images/mark.svg" width="72" height="72" alt="">
+
 # Throughline
 
 **You'll never lose your place or forget a key point again.**
