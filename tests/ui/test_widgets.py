@@ -374,7 +374,8 @@ def test_main_window_shortcuts_and_palette_commands(qtbot, app_env) -> None:
     from throughline.ui.main_window import MainWindow, sample_deck_path
 
     paths, store, settings = app_env
-    window = MainWindow(settings, store, paths, reduced_motion=True)
+    # Without the Mac menu bar, which takes these keys over (see test_menubar.py).
+    window = MainWindow(settings, store, paths, reduced_motion=True, native_menus=False)
     qtbot.addWidget(window)
     assert {"Ctrl+K", "Ctrl+O", "Ctrl+Return", "Ctrl+,"} <= set(window.shortcut_keys())
     titles = [c.title for c in window.commands()]

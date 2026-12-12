@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from functools import partial
 from importlib import resources
 from pathlib import Path
@@ -42,6 +43,7 @@ from throughline.settings.model import Mode
 from throughline.slides.importers import SUPPORTED_SUFFIXES
 from throughline.ui.kit.feedback import ToastHost
 from throughline.ui.kit.palette import Command, CommandPalette
+from throughline.ui.menubar import MENU_SHORTCUTS, MenuBar, about_text
 from throughline.ui.pages.editor import EditorPage
 from throughline.ui.pages.home import HomePage, file_exists, summarize
 from throughline.ui.pages.report import ReportPage
@@ -81,8 +83,14 @@ class MainWindow(QMainWindow):
         paths: AppPaths,
         *,
         reduced_motion: bool,
+        native_menus: bool | None = None,
     ) -> None:
         super().__init__()
+        self._menu_bar: MenuBar | None = None
+        if native_menus if native_menus is not None else sys.platform == "darwin":
+            self._menu_bar = MenuBar(
+                self, self.commands, open_palette=self.open_palette, about=self._show_about
+            )
         self._settings = settings
         self._store = store
         self._paths = paths
@@ -135,6 +143,10 @@ class MainWindow(QMainWindow):
             ("Ctrl+3", lambda: self._navigate_if("live")),
             ("Ctrl+4", lambda: self._navigate_if("report")),
         ]
+        if self._menu_bar is not None:
+            # The menu bar carries these, and a second binding would cancel both.
+            owned = {*MENU_SHORTCUTS, PALETTE_KEY}
+            bindings = [(keys, action) for keys, action in bindings if keys not in owned]
         self._shortcuts = []
         for keys, action in bindings:
             shortcut = QShortcut(QKeySequence(keys), self)
@@ -152,6 +164,15 @@ class MainWindow(QMainWindow):
     def _start_from_keyboard(self) -> None:
         if self._deck is not None and self._session is None:
             self.start_session()
+
+    @property
+    def menu_bar(self) -> MenuBar | None:
+        return self._menu_bar
+
+    def _show_about(self) -> None:
+        from throughline.ui.kit.feedback import Dialog
+
+        Dialog(self, APP_NAME, about_text()).exec()
 
     def _send_feedback(self) -> None:
         QDesktopServices.openUrl(QUrl(FEEDBACK_URL))
