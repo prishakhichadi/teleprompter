@@ -2,7 +2,7 @@
 
 Releases are not yet code-signed, so your OS will warn you the first time.
 
-**macOS** (11 Big Sur or later; Apple silicon and Intel builds):
+**macOS** (14.4 Sonoma or later; Apple silicon and Intel builds):
 
 1. Open *Throughline-…-macOS-….dmg* and drag **Throughline** onto
    **Applications**. Eject the disk image.

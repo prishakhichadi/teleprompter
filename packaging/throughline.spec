@@ -74,7 +74,9 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleShortVersionString": VERSION,
             "NSHighResolutionCapable": True,
-            "LSMinimumSystemVersion": "11.0",
+            # Qt 6.12's libraries are built for macOS 14.4 and later; on anything
+            # older the app would install and then fail to launch.
+            "LSMinimumSystemVersion": "14.4",
             "NSMicrophoneUsageDescription": (
                 "Throughline listens while you present to keep your place in your script. "
                 "Audio is processed on this Mac and never uploaded."
