@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, Final
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
+    QBrush,
     QColor,
     QFont,
     QIcon,
@@ -36,7 +38,6 @@ from throughline.ui.motion import Tween, animate_property, fade_in, reduced_moti
 from throughline.ui.theme import current, manager
 from throughline.ui.tokens import (
     BRAND_GRADIENT,
-    DARK,
     MOTION,
     RADIUS,
     SPACE,
@@ -274,45 +275,91 @@ _UNAVAILABLE: Final = {
 }
 
 
+MARK_PX: Final = 26
+"""The sidebar mark's size: big enough for the wave to read beside the name."""
+
+
 class _Mark(QWidget):
-    """The app mark: a thread running through three points of a talk, on a
-    lilac-to-periwinkle tile."""
+    """The app mark beside the name at the top of the sidebar."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.setFixedSize(22, 22)
+        self.setFixedSize(MARK_PX, MARK_PX)
         manager().changed.connect(self.update)
 
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802 - Qt override
         painter = QPainter(self)
-        paint_mark(painter, QRectF(0, 0, 22, 22))
+        paint_mark(painter, QRectF(0, 0, MARK_PX, MARK_PX))
+
+
+MARK_UNITS: Final = 824.0
+"""The mark is drawn on an 824-unit tile: the body of Apple's 1024 px icon grid."""
+MARK_INK: Final = ("#20223D", "#0B0C15")
+MARK_THREAD: Final = ("#C3A3FA", "#7C9CF6", "#5BE0B9")
+MARK_PLACE: Final = "#5BE0B9"
+
+
+def mark_wave(steps: int = 160) -> QPainterPath:
+    """A voice that settles into a steady line: two swings that die away, then a
+    flat thread to where you are. In mark units."""
+    left, settle, flat_end, middle, amplitude = 140.0, 500.0, 630.0, 412.0, 190.0
+    path = QPainterPath(QPointF(left, middle))
+    for i in range(1, steps + 1):
+        t = i / steps
+        y = middle - amplitude * (1 - t) ** 1.6 * math.sin(4 * math.pi * t)
+        path.lineTo(QPointF(left + (settle - left) * t, y))
+    path.lineTo(QPointF(flat_end, middle))
+    return path
 
 
 def paint_mark(painter: QPainter, rect: QRectF) -> None:
-    """The mark in ``rect``, drawn on a 22-unit grid scaled to fit (the app icon
-    uses the same drawing at 1024 px)."""
+    """The mark in ``rect``: a waveform settling into a thread that ends on a lit
+    point, on an ink tile. The sidebar, app icon and logo files all draw it here."""
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.translate(rect.topLeft())
-    painter.scale(rect.width() / 22, rect.height() / 22)
+    painter.scale(rect.width() / MARK_UNITS, rect.height() / MARK_UNITS)
+    size, radius = MARK_UNITS, MARK_UNITS * 0.2257
     painter.setPen(Qt.PenStyle.NoPen)
-    tile = QLinearGradient(0, 0, 22, 22)
-    tile.setColorAt(0.0, QColor(BRAND_GRADIENT[0]))
-    tile.setColorAt(1.0, QColor(BRAND_GRADIENT[1]))
-    painter.setBrush(tile)
-    painter.drawRoundedRect(QRectF(0, 0, 22, 22), 6, 6)
-    ink = QColor(DARK.on_accent)
-    # The thread dips through the middle point: a talk that keeps its line.
-    thread = QPainterPath(QPointF(4.5, 13))
-    thread.cubicTo(QPointF(8, 13), QPointF(8, 9), QPointF(11, 9))
-    thread.cubicTo(QPointF(14, 9), QPointF(14, 13), QPointF(17.5, 13))
-    painter.setPen(QPen(ink, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.drawPath(thread)
-    painter.setPen(Qt.PenStyle.NoPen)
+
+    ink = QLinearGradient(0, 0, size * 0.3, size)
+    ink.setColorAt(0.0, QColor(MARK_INK[0]))
+    ink.setColorAt(1.0, QColor(MARK_INK[1]))
     painter.setBrush(ink)
-    for x, y in ((5, 13), (11, 9), (17, 13)):
-        painter.drawEllipse(QRectF(x - 1.9, y - 1.9, 3.8, 3.8))
+    painter.drawRoundedRect(QRectF(0, 0, size, size), radius, radius)
+    sheen = QLinearGradient(0, 0, 0, size)
+    sheen.setColorAt(0.0, QColor(255, 255, 255, 26))
+    sheen.setColorAt(0.45, QColor(255, 255, 255, 0))
+    painter.setBrush(sheen)
+    painter.drawRoundedRect(QRectF(0, 0, size, size), radius, radius)
+    # A faint rim, so the dark tile keeps its edge on a dark Dock or menu.
+    rim = QLinearGradient(0, 0, 0, size)
+    rim.setColorAt(0.0, QColor(255, 255, 255, 56))
+    rim.setColorAt(1.0, QColor(255, 255, 255, 13))
+    painter.setPen(QPen(QBrush(rim), 6))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(QRectF(3, 3, size - 6, size - 6), radius - 3, radius - 3)
+
+    thread = QLinearGradient(140, 0, 680, 0)
+    for stop, color in zip((0.0, 0.5, 1.0), MARK_THREAD, strict=True):
+        thread.setColorAt(stop, QColor(color))
+    pen = QPen(QBrush(thread), 46, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.drawPath(mark_wave())
+
+    place, dot = QPointF(670, 412), 40.0
+    glow = QRadialGradient(place, dot * 3.2)
+    lit = QColor(MARK_PLACE)
+    lit.setAlpha(128)
+    glow.setColorAt(0.0, lit)
+    lit.setAlpha(0)
+    glow.setColorAt(1.0, lit)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(glow)
+    painter.drawEllipse(place, dot * 3.2, dot * 3.2)
+    painter.setBrush(QColor(MARK_PLACE))
+    painter.drawEllipse(place, dot, dot)
     painter.restore()
 
 
