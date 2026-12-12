@@ -167,3 +167,58 @@ def test_osascript_failures_return_none(monkeypatch) -> None:
     monkeypatch.setattr(subprocess, "run", fail)
     assert sync_module._osascript("return 1") is None
     assert sync_module.AppleScriptProbe().current_slide() is None
+
+
+class _FakeOsascript:
+    """Answers the probe's scripts by app, recording how often each was asked."""
+
+    def __init__(self, **answers: object) -> None:
+        self.answers = answers
+        self.calls: dict[str, int] = {}
+
+    def __call__(self, script: str):  # type: ignore[no-untyped-def]
+        from throughline.slides.sync import ScriptResult
+
+        app = "Keynote" if "Keynote" in script else "PowerPoint"
+        self.calls[app] = self.calls.get(app, 0) + 1
+        answer = self.answers.get(app, ScriptResult(ok=True, output=""))
+        assert isinstance(answer, ScriptResult)
+        return answer
+
+
+def test_apple_script_probe_reads_powerpoint_and_drops_a_missing_keynote() -> None:
+    from throughline.slides.sync import AppleScriptProbe, ScriptResult
+
+    run = _FakeOsascript(
+        Keynote=ScriptResult(ok=False, error='syntax error: Can’t get application id "x". (-1728)'),
+        PowerPoint=ScriptResult(ok=True, output="3"),
+    )
+    probe = AppleScriptProbe(run)
+    assert probe.current_slide() == 2
+    assert probe.current_slide() == 2
+    # Not installed: asked once, not twice a second for the whole talk.
+    assert run.calls == {"Keynote": 1, "PowerPoint": 2}
+    assert probe.denied == []
+
+
+def test_apple_script_probe_reports_an_app_the_user_wont_allow() -> None:
+    from throughline.slides.sync import AppleScriptProbe, ScriptResult
+
+    denied = "Not authorized to send Apple events to Microsoft PowerPoint. (-1743)"
+    run = _FakeOsascript(PowerPoint=ScriptResult(ok=False, error=denied))
+    probe = AppleScriptProbe(run)
+    assert probe.current_slide() is None
+    assert probe.current_slide() is None
+    assert probe.denied == ["PowerPoint"]
+    assert run.calls["PowerPoint"] == 1
+
+
+def test_apple_scripts_need_no_system_events_permission() -> None:
+    """Checking whether an app runs through System Events asked for a second
+    Automation permission; ``application id … is running`` needs none."""
+    from throughline.slides.sync import _MAC_APPS, _slide_script
+
+    for bundle_id, query in _MAC_APPS.values():
+        script = _slide_script(bundle_id, query)
+        assert "System Events" not in script
+        assert f'application id "{bundle_id}" is running' in script

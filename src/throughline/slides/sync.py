@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 import subprocess
 import threading
-from typing import TYPE_CHECKING, Any, Final, Protocol
+from typing import TYPE_CHECKING, Any, Final, NamedTuple, Protocol
 
 from throughline.domain.events import SlideChangeSource
 from throughline.services.macos_keys import prepare_keyboard_listeners
@@ -32,22 +32,33 @@ logger = logging.getLogger(__name__)
 POLL_INTERVAL_S: Final = 0.4
 PRESENTATION_APPS: Final = ("keynote", "powerpoint", "powerpnt", "impress", "soffice", "preview")
 
-_MAC_SCRIPTS: Final = {
+# Each script asks only an app that is already running (``is running`` sends no
+# Apple Event, so it needs no permission and never launches the app), and only
+# about a slideshow that is playing.
+_MAC_APPS: Final = {
     "Keynote": (
-        'tell application "System Events" to set running to (exists process "Keynote")\n'
-        'if running then tell application "Keynote" to if playing then '
-        "return slide number of current slide of front document\n"
-        'return ""'
+        "com.apple.iWork.Keynote",
+        "if playing then return slide number of current slide of front document",
     ),
     "PowerPoint": (
-        'tell application "System Events" to set running to '
-        '(exists process "Microsoft PowerPoint")\n'
-        'if running then tell application "Microsoft PowerPoint" to '
+        "com.microsoft.Powerpoint",
         "if (count of slide show windows) > 0 then "
-        "return slide index of slide of slide show view of slide show window 1\n"
-        'return ""'
+        "return slide index of slide of slide show view of slide show window 1",
     ),
 }
+_NOT_AUTHORIZED: Final = "(-1743)"
+"""osascript's error when the user turned down Automation access to the app."""
+
+
+def _slide_script(bundle_id: str, query: str) -> str:
+    return (
+        f'if application id "{bundle_id}" is running then\n'
+        f'tell application id "{bundle_id}"\n{query}\nend tell\n'
+        "end if\n"
+        'return ""'
+    )
+
+
 _FRONTMOST_SCRIPT: Final = (
     'tell application "System Events" to get name of first application process '
     "whose frontmost is true"
@@ -61,13 +72,32 @@ class SlidePositionProbe(Protocol):
 
 
 class AppleScriptProbe:
-    """Reads Keynote's or PowerPoint's current slide on macOS."""
+    """Reads Keynote's or PowerPoint's current slide on macOS.
+
+    An app that isn't installed makes its script fail to compile, so it is
+    dropped after the first try rather than retried every poll. An app the user
+    won't let Throughline control is dropped too and listed in ``denied``.
+    """
+
+    def __init__(self, run: Callable[[str], ScriptResult] | None = None) -> None:
+        self._run = run or _run_osascript
+        self._scripts = {app: _slide_script(*spec) for app, spec in _MAC_APPS.items()}
+        self.denied: list[str] = []
 
     def current_slide(self) -> int | None:
-        for script in _MAC_SCRIPTS.values():
-            number = _osascript(script)
-            if number and number.isdigit():
-                return int(number) - 1
+        for app, script in list(self._scripts.items()):
+            result = self._run(script)
+            if result.ok:
+                if result.output.isdigit():
+                    return int(result.output) - 1
+                continue
+            if _NOT_AUTHORIZED in result.error:
+                logger.warning("Not allowed to read the slide number from %s", app)
+                self.denied.append(app)
+                del self._scripts[app]
+            elif "syntax error" in result.error:
+                logger.info("%s isn't installed; not syncing with it", app)
+                del self._scripts[app]
         return None
 
 
@@ -112,17 +142,28 @@ def frontmost_app_name() -> str:
     return ""
 
 
-def _osascript(script: str) -> str | None:
+class ScriptResult(NamedTuple):
+    ok: bool
+    output: str = ""
+    error: str = ""
+
+
+def _run_osascript(script: str) -> ScriptResult:
     try:
         result = subprocess.run(
             ["osascript", "-e", script], capture_output=True, text=True, timeout=1.5, check=False
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return ScriptResult(ok=False, error=str(exc))
     if result.returncode != 0:
         logger.debug("osascript failed: %s", result.stderr.strip())
-        return None
-    return result.stdout.strip()
+        return ScriptResult(ok=False, error=result.stderr.strip())
+    return ScriptResult(ok=True, output=result.stdout.strip())
+
+
+def _osascript(script: str) -> str | None:
+    result = _run_osascript(script)
+    return result.output if result.ok else None
 
 
 def _windows_foreground_process() -> str:
