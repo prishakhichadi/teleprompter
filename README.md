@@ -70,7 +70,7 @@ uv run throughline
 
 ## Support
 
-| | Windows 10/11 | macOS 14.4+ | Linux |
+| | Windows 10/11 | macOS 14.4+ (Apple silicon) | Linux |
 |---|---|---|---|
 | App and overlay | ✅ CI-tested | ✅ CI-tested, used on Apple Silicon | Best effort (X11; Wayland limits overlay placement) |
 | PowerPoint slide sync | Implemented (COM)* | Implemented (AppleScript)* | — |

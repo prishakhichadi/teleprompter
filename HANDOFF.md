@@ -188,10 +188,9 @@ Still open (plausible, not confirmed):
   reasoned defaults, not fitted to recordings.
 - **On-screen behaviour**: dragging, snapping and click-through on multiple
   monitors; transparency under Wayland; screen readers (VoiceOver, Narrator, NVDA).
-- **Frozen builds** on Windows, Linux and Intel macOS (only macOS arm64 was
-  built and self-tested locally). The release workflow has never run. The
-  `macos-15-intel` runner label was chosen to replace the retired `macos-13`;
-  if GitHub rejects it, swap in whichever Intel macOS label is current.
+- **Frozen builds** on Windows and Linux (macOS arm64 is built and
+  smoke-tested in CI). The release workflow has never run. Intel Macs aren't
+  built, by choice (decision 44).
 - **Cloud summary providers** against live APIs (no keys used). Request
   formats follow the public docs; the Anthropic default model id is
   `claude-haiku-5-5`.
@@ -258,8 +257,8 @@ Building it for real found three crashes that tests from a source checkout
 couldn't: the fonts failed to load inside the bundle, a speech library relaunched
 the app as a helper process, and the self-test never opened a window. All are
 fixed, and the smoke test now opens one. The app is unsigned, so Gatekeeper asks
-the user to approve it once (docs/install-unsigned.md). Tested on macOS 15 arm64
-only; the Intel build is in the release workflow but hasn't run yet.
+the user to approve it once (docs/install-unsigned.md). Tested on macOS 15 arm64;
+Intel Macs aren't built (decision 44).
 
 ## Owner to-do
 
