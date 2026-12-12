@@ -17,7 +17,7 @@ from throughline.services.event_bus import EventBus
 from throughline.services.factory import PipelineBuilder, create_engine
 from throughline.services.hotkeys import GlobalHotkeys, HotkeyActions
 from throughline.settings.model import Mode
-from throughline.slides.sync import SlideSync, default_probe
+from throughline.slides.sync import SlideSync, automation_denied_text, default_probe
 from throughline.ui.bridge import EventBridge
 from throughline.ui.overlay import OverlayOptions, OverlayWindow
 from throughline.ui.overlay_model import initial_state, reduce
@@ -58,6 +58,8 @@ class SessionController(QObject):
     failed = Signal(str)
     engine_event = Signal(object)
     finished = Signal(object)
+    notice = Signal(str)
+    """Something the presenter should know mid-session (sent from any thread)."""
     """The ``SessionReport`` once the session has stopped."""
     settings_changed = Signal(object)
     """The session saved new settings (e.g. the overlay was moved)."""
@@ -168,6 +170,7 @@ class SessionController(QObject):
             lambda step: engine.next_slide() if step > 0 else engine.previous_slide(),
             probe=default_probe(),
             follow_keys=self._settings.hotkeys.follow_presentation_keys,
+            on_denied=lambda app: self.notice.emit(automation_denied_text(app)),
         )
         self._sync.start()
         self._hotkeys = GlobalHotkeys(

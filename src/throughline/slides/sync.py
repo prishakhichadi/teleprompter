@@ -188,6 +188,15 @@ def _windows_foreground_process() -> str:
         kernel32.CloseHandle(handle)
 
 
+def automation_denied_text(app: str) -> str:
+    """What to tell someone who turned down letting Throughline read ``app``."""
+    return (
+        f"Throughline can't follow your {app} slideshow: it isn't allowed to. In System "
+        "Settings, open Privacy & Security, then Automation, and under Throughline turn on "
+        f"{app}. Until then, change slides here or with the hotkeys."
+    )
+
+
 def is_presentation_app(name: str) -> bool:
     return any(app in name for app in PRESENTATION_APPS)
 
@@ -210,12 +219,15 @@ class SlideSync:
         probe: SlidePositionProbe | None = None,
         follow_keys: bool = True,
         frontmost: Callable[[], str] = frontmost_app_name,
+        on_denied: Callable[[str], None] | None = None,
     ) -> None:
         self._on_slide = on_slide
         self._on_step = on_step
         self._probe = probe
         self._follow_keys = follow_keys
         self._frontmost = frontmost
+        self._on_denied = on_denied
+        self._reported_denied = 0
         self._front_app = ""
         self._stop = threading.Event()
         self._last: int | None = None
@@ -249,6 +261,11 @@ class SlideSync:
         if self._probe is None:
             return
         index = self._probe.current_slide()
+        denied: list[str] = getattr(self._probe, "denied", [])
+        for app in denied[self._reported_denied :]:
+            if self._on_denied is not None:
+                self._on_denied(app)
+        self._reported_denied = len(denied)
         self._probe_active = index is not None
         if index is not None and index != self._last:
             self._last = index

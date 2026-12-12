@@ -470,6 +470,7 @@ class MainWindow(QMainWindow):
         session.ready.connect(self._on_session_ready)
         session.engine_event.connect(self._on_session_event)
         session.finished.connect(self._on_session_finished)
+        session.notice.connect(self._live.add_notice)
         self._session = session
         session.prepare()
 

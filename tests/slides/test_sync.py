@@ -222,3 +222,25 @@ def test_apple_scripts_need_no_system_events_permission() -> None:
         script = _slide_script(bundle_id, query)
         assert "System Events" not in script
         assert f'application id "{bundle_id}" is running' in script
+
+
+def test_slide_sync_reports_each_denied_app_once() -> None:
+    from throughline.slides.sync import SlideSync
+
+    class Probe:
+        def __init__(self) -> None:
+            self.denied: list[str] = []
+
+        def current_slide(self) -> int | None:
+            return None
+
+    probe = Probe()
+    reported: list[str] = []
+    sync = SlideSync(
+        lambda *_: None, lambda _: None, probe=probe, follow_keys=False, on_denied=reported.append
+    )
+    sync.poll_once()
+    probe.denied = ["PowerPoint"]
+    sync.poll_once()
+    sync.poll_once()
+    assert reported == ["PowerPoint"]

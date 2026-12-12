@@ -501,3 +501,16 @@ def test_onboarding_back_label_lines_up_with_the_heading(qtbot, monkeypatch, tmp
     heading = next(q for q in page.findChildren(QLabel) if q.text() == "Check your microphone")
     back_text_x = back.mapTo(wizard, QPoint(back.text_inset, 0)).x()
     assert back_text_x == heading.mapTo(wizard, QPoint(0, 0)).x()
+
+
+def test_live_page_adds_each_notice_once_below_the_first(qtbot) -> None:
+    from throughline.settings.model import HotkeySettings
+    from throughline.ui.pages.session import LivePage
+
+    page = LivePage(HotkeySettings())
+    qtbot.addWidget(page)
+    page.show_error("Hotkeys need permission.")
+    page.add_notice("Slide sync isn't allowed.")
+    page.add_notice("Slide sync isn't allowed.")
+    assert page.error.text() == "Hotkeys need permission.\n\nSlide sync isn't allowed."
+    assert page.error.isVisibleTo(page)

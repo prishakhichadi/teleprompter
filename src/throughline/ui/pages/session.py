@@ -265,3 +265,9 @@ class LivePage(ScrollPage):
     def show_error(self, text: str) -> None:
         self.error.setText(text)
         self.error.setVisible(bool(text))
+
+    def add_notice(self, text: str) -> None:
+        """Add a message below any already shown, once."""
+        shown = [part for part in self.error.text().split("\n\n") if part]
+        if text not in shown:
+            self.show_error("\n\n".join([*shown, text]))
