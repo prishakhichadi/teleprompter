@@ -258,7 +258,20 @@ couldn't: the fonts failed to load inside the bundle, a speech library relaunche
 the app as a helper process, and the self-test never opened a window. All are
 fixed, and the smoke test now opens one. The app is unsigned, so Gatekeeper asks
 the user to approve it once (docs/install-unsigned.md). Tested on macOS 15 arm64;
-Intel Macs aren't built (decision 44).
+Intel Macs aren't built (decision 44). The app requires macOS 14.4, which the
+bundled Qt is built for (it claimed 11 and would have failed to launch there).
+
+Slide sync on macOS asks Keynote or PowerPoint directly instead of going
+through System Events, so it needs one Automation permission per app rather
+than two, skips an app that isn't installed, and tells the presenter on the
+Live page if they turned the permission down. It is tested against fakes and
+the scripts compile against PowerPoint's dictionary; a live slideshow test is
+still to do (Keynote isn't installed on the development Mac).
+
+The Mac app has a native menu bar (About, Settings ⌘,, File, Session, Go,
+Window, Help) driven by the palette's commands, and the logo is exported as SVG
+for the README and the site.
+
 
 ## Owner to-do
 

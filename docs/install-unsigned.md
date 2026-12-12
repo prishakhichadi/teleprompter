@@ -14,9 +14,17 @@ Releases are not yet code-signed, so your OS will warn you the first time.
    **Open** does the same.
 
 macOS remembers this, so the warning comes back only for a new version. Then
-allow the microphone when asked. For hotkeys and key following, also allow
-Throughline under Privacy & Security → **Accessibility**; for slide sync, allow
-it to control Keynote or PowerPoint under **Automation**.
+allow the microphone when asked. The first time you present with Keynote or
+PowerPoint playing, macOS asks whether Throughline may control it: choose
+**Allow** so the overlay follows your slides. (If you chose Don't Allow, the
+Live page says so; turn it on under Privacy & Security → **Automation**.) For
+global hotkeys and key following, also allow Throughline under Privacy &
+Security → **Accessibility**.
+
+Because the app isn't signed, macOS treats each new version as a different app:
+after updating, it may ask for these permissions again, and an Accessibility
+switch left on from the old version can stop working until you turn it off and
+on again.
 
 **Windows:** unzip and run `Throughline.exe`. If SmartScreen appears, choose
 **More info** → **Run anyway**.
