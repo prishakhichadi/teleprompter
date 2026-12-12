@@ -8,10 +8,12 @@ from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QIcon,
     QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
+    QPixmap,
     QRadialGradient,
 )
 from PySide6.QtWidgets import (
@@ -312,6 +314,22 @@ def paint_mark(painter: QPainter, rect: QRectF) -> None:
     for x, y in ((5, 13), (11, 9), (17, 13)):
         painter.drawEllipse(QRectF(x - 1.9, y - 1.9, 3.8, 3.8))
     painter.restore()
+
+
+def app_icon() -> QIcon:
+    """The mark as a window icon, on the same grid as the packaged app's icon
+    (an 824 px tile on a 1024 px canvas), at the sizes desktops ask for."""
+    icon = QIcon()
+    for size in (16, 24, 32, 48, 64, 128, 256, 512):
+        pixmap = QPixmap(size, size)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        tile = size * 824 / 1024
+        margin = (size - tile) / 2
+        painter = QPainter(pixmap)
+        paint_mark(painter, QRectF(margin, margin, tile, tile))
+        painter.end()
+        icon.addPixmap(pixmap)
+    return icon
 
 
 class Backdrop(QWidget):

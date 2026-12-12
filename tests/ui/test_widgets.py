@@ -515,3 +515,18 @@ def test_live_page_adds_each_notice_once_below_the_first(qtbot) -> None:
     page.add_notice("Slide sync isn't allowed.")
     assert page.error.text() == "Hotkeys need permission.\n\nSlide sync isn't allowed."
     assert page.error.isVisibleTo(page)
+
+
+def test_app_icon_is_the_mark_at_desktop_sizes(qapp) -> None:
+    """It was a theme "microphone" icon, which macOS and Windows don't have."""
+    from PySide6.QtCore import QSize
+
+    from throughline.ui.shell import app_icon
+
+    icon = app_icon()
+    assert not icon.isNull()
+    assert QSize(16, 16) in icon.availableSizes()
+    assert QSize(256, 256) in icon.availableSizes()
+    image = icon.pixmap(256).toImage()
+    assert image.pixelColor(0, 0).alpha() == 0  # the grid's margin
+    assert image.pixelColor(128, 60).alpha() == 255  # the tile

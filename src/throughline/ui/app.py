@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QApplication
 
 from throughline import __version__
@@ -46,7 +47,12 @@ def run(paths: AppPaths, argv: list[str]) -> int:
     app.setApplicationVersion(__version__)
     app.setDesktopFileName(APP_ID)
     load_fonts()
-    app.setWindowIcon(QIcon.fromTheme("audio-input-microphone"))
+    if not (sys.platform == "darwin" and getattr(sys, "frozen", False)):
+        # The packaged Mac app's bundle icon (with its shadow) is already right,
+        # and setting one here would replace it in the Dock.
+        from throughline.ui.shell import app_icon
+
+        app.setWindowIcon(app_icon())
     app.setStyle("Fusion")  # identical widget metrics on every OS; the theme does the rest
     reduced_motion = prefers_reduced_motion()
     set_reduced_motion(reduced_motion)  # every animation in the kit checks this
