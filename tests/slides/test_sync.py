@@ -156,6 +156,91 @@ def test_com_probe_without_comtypes_returns_none(monkeypatch) -> None:
     assert PowerPointComProbe().current_slide() is None
 
 
+class _ComError(Exception):
+    """Stands in for ``comtypes.COMError``, which is not an ``OSError``."""
+
+
+class _FakePowerPoint:
+    """The dynamic-dispatch shape of ``PowerPoint.Application`` that the probe uses."""
+
+    def __init__(self, position: int) -> None:
+        self.position = position
+        self.closed = False
+
+    @property
+    def SlideShowWindows(self):  # noqa: N802 - COM property name
+        if self.closed:
+            raise _ComError("The RPC server is unavailable.")
+        view = type("View", (), {"CurrentShowPosition": self.position})()
+        window = type("Window", (), {"View": view})()
+        return type("Windows", (), {"Count": 1, "Item": lambda _self, n: window})()
+
+
+def _fake_comtypes(monkeypatch, running):
+    """Install a fake ``comtypes``; ``running`` is the list GetActiveObject pops from."""
+    import sys
+    import types
+
+    calls = {"init": 0, "connect": []}
+    comtypes = types.ModuleType("comtypes")
+    client = types.ModuleType("comtypes.client")
+
+    def co_initialize() -> None:
+        calls["init"] += 1
+
+    def get_active_object(progid, interface=None, dynamic=False):  # type: ignore[no-untyped-def]
+        calls["connect"].append((progid, dynamic))
+        if not running:
+            raise OSError("Operation unavailable")
+        return running.pop(0)
+
+    comtypes.COMError = _ComError  # type: ignore[attr-defined]
+    comtypes.CoInitialize = co_initialize  # type: ignore[attr-defined]
+    comtypes.client = client  # type: ignore[attr-defined]
+    client.GetActiveObject = get_active_object  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "comtypes", comtypes)
+    monkeypatch.setitem(sys.modules, "comtypes.client", client)
+    return calls
+
+
+def test_com_probe_reads_the_slideshow_without_generated_wrappers(monkeypatch) -> None:
+    from throughline.slides.sync import PowerPointComProbe
+
+    calls = _fake_comtypes(monkeypatch, [_FakePowerPoint(position=3)])
+    probe = PowerPointComProbe()
+    assert probe.current_slide() == 2
+    assert probe.current_slide() == 2
+    # Dynamic dispatch: a frozen app can't write comtypes' generated modules.
+    assert calls["connect"] == [("PowerPoint.Application", True)]
+
+
+def test_com_probe_initialises_com_on_its_own_thread(monkeypatch) -> None:
+    import threading
+
+    from throughline.slides.sync import PowerPointComProbe
+
+    calls = _fake_comtypes(monkeypatch, [_FakePowerPoint(position=1)])
+    probe = PowerPointComProbe()
+    worker = threading.Thread(target=lambda: [probe.current_slide() for _ in range(3)])
+    worker.start()
+    worker.join()
+    # The polling thread isn't the one that imported comtypes, so COM isn't set
+    # up there unless the probe does it, once.
+    assert calls["init"] == 1
+
+
+def test_com_probe_reconnects_after_powerpoint_closes(monkeypatch) -> None:
+    from throughline.slides.sync import PowerPointComProbe
+
+    first, second = _FakePowerPoint(position=2), _FakePowerPoint(position=5)
+    _fake_comtypes(monkeypatch, [first, second])
+    probe = PowerPointComProbe()
+    assert probe.current_slide() == 1
+    first.closed = True
+    assert probe.current_slide() is None  # COMError, not OSError: must not escape
+    assert probe.current_slide() == 4
+
+
 def test_osascript_failures_return_none(monkeypatch) -> None:
     import subprocess
 

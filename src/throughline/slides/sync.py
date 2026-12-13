@@ -104,23 +104,37 @@ class AppleScriptProbe:
 class PowerPointComProbe:
     """Reads PowerPoint's slideshow position via COM on Windows.
 
-    Not verified on Windows in this environment; see HANDOFF.md.
+    Runs on the slide-sync polling thread, so it sets up COM there itself:
+    that thread didn't import comtypes and isn't initialised otherwise. It uses
+    late-bound (dynamic) dispatch because a frozen app can't write the wrapper
+    modules comtypes would otherwise generate, and drops its connection on any
+    COM error so a PowerPoint that quit and restarted is found again.
     """
 
     def __init__(self) -> None:
         self._app: Any = None
+        self._com_ready = False
 
     def current_slide(self) -> int | None:
         try:
+            import comtypes
             import comtypes.client
-
+        except ImportError:
+            return None
+        if not self._com_ready:
+            self._com_ready = True
+            try:
+                comtypes.CoInitialize()
+            except OSError:  # already set up differently on this thread: usable as is
+                logger.debug("COM was already initialised on this thread", exc_info=True)
+        try:
             if self._app is None:
-                self._app = comtypes.client.GetActiveObject("PowerPoint.Application")
+                self._app = comtypes.client.GetActiveObject("PowerPoint.Application", dynamic=True)
             windows = self._app.SlideShowWindows
             if windows.Count == 0:
                 return None
-            return int(windows(1).View.CurrentShowPosition) - 1
-        except (ImportError, OSError, AttributeError):
+            return int(windows.Item(1).View.CurrentShowPosition) - 1
+        except (OSError, AttributeError, comtypes.COMError):
             self._app = None
             return None
 
