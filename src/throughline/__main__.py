@@ -46,6 +46,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="check that the speech, VAD and embedding runtimes load, then exit",
     )
+    parser.add_argument(
+        "--download-models",
+        action="store_true",
+        help="download the speech and matching models for the current settings, then exit "
+        "(to prepare a computer that will be offline)",
+    )
     return parser.parse_args(argv)
 
 
@@ -97,6 +103,25 @@ def _self_test_models() -> str:
     return f"models ok (match {float(scores.max()):.2f})"
 
 
+def download_models(paths: AppPaths) -> int:
+    """Fetch every model the current settings need, as onboarding would."""
+    from throughline.errors import ModelUnavailableError
+    from throughline.services.factory import PipelineBuilder
+    from throughline.settings.store import SettingsStore
+
+    settings = SettingsStore(paths.settings_file).load()
+    builder = PipelineBuilder(settings, paths)
+    for spec in builder.missing_models():
+        sys.stdout.write(f"Downloading {spec.label} ({spec.approx_download_mb} MB)\n")
+        try:
+            builder.store.ensure(spec)
+        except ModelUnavailableError as exc:
+            sys.stdout.write(f"{exc.user_text()}\n")
+            return 1
+    sys.stdout.write("All models are downloaded.\n")
+    return 0
+
+
 def _ensure_streams() -> None:
     """Windowed builds (PyInstaller ``console=False`` on Windows) have no stdout/stderr;
     give them a sink so argparse and ``--self-test`` can't crash. The exit code still
@@ -112,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.self_test:
         return self_test()
+    if args.download_models:
+        return download_models(AppPaths.default())
     paths = AppPaths.default()
     configure_logging(paths, verbose=args.verbose)
     logging.getLogger(__name__).info("%s %s starting", APP_NAME, __version__)
