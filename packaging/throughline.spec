@@ -18,6 +18,9 @@ datas = (
     )
     + collect_data_files("faster_whisper", includes=["assets/*.onnx"])
     + copy_metadata("throughline")
+    # huggingface_hub looks for hf_xet's install record, not just its code; without
+    # it, model downloads fall back to plain HTTP.
+    + copy_metadata("hf_xet")
 )
 binaries = collect_dynamic_libs("ctranslate2") + collect_dynamic_libs("onnxruntime")
 hiddenimports = [
