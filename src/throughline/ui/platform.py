@@ -6,6 +6,7 @@ import ctypes
 import logging
 import subprocess
 
+from throughline.branding import WINDOWS_APP_USER_MODEL_ID
 from throughline.system import current_platform
 
 logger = logging.getLogger(__name__)
@@ -43,3 +44,18 @@ def prefers_reduced_motion() -> bool:
     except (OSError, subprocess.SubprocessError, AttributeError):
         logger.debug("Could not read the reduced-motion preference", exc_info=True)
         return False
+
+
+def set_windows_app_id() -> None:
+    """Give the process the taskbar identity its Start-menu shortcut carries.
+
+    Without it Windows groups the window by executable, so it doesn't stack
+    under a pinned shortcut. Must run before the first window appears.
+    """
+    if current_platform() != "win32":
+        return
+    try:
+        shell32 = ctypes.windll.shell32  # type: ignore[attr-defined,unused-ignore]
+        shell32.SetCurrentProcessExplicitAppUserModelID(WINDOWS_APP_USER_MODEL_ID)
+    except (OSError, AttributeError):
+        logger.debug("Could not set the taskbar identity", exc_info=True)

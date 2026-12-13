@@ -18,7 +18,7 @@ from throughline.services.telemetry import Telemetry
 from throughline.settings.store import SettingsStore
 from throughline.ui.assets import load_fonts
 from throughline.ui.motion import set_reduced_motion
-from throughline.ui.platform import prefers_reduced_motion
+from throughline.ui.platform import prefers_reduced_motion, set_windows_app_id
 from throughline.ui.single_instance import SingleInstance, instance_key
 from throughline.ui.theme import manager
 from throughline.ui.tokens import ThemeMode
@@ -42,6 +42,7 @@ class _UpdateNotifier(QObject):
 
 
 def run(paths: AppPaths, argv: list[str]) -> int:
+    set_windows_app_id()
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(ORGANIZATION)

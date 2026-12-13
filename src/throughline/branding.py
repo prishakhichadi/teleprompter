@@ -4,6 +4,8 @@ from typing import Final
 
 APP_NAME: Final = "Throughline"
 APP_ID: Final = "throughline"
+WINDOWS_APP_USER_MODEL_ID: Final = "Throughline.Desktop"
+"""Taskbar identity on Windows; the installer gives its shortcuts the same one."""
 ORGANIZATION: Final = "Throughline"
 TAGLINE: Final = "You'll never lose your place or forget a key point again."
 REPOSITORY_URL: Final = "https://github.com/prishakhichadi/teleprompter"
