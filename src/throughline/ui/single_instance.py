@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _ACTIVATE: Final = b"activate\n"
+_ACK: Final = b"ok\n"
 _WAIT_MS: Final = 500
 
 
@@ -74,6 +75,9 @@ class SingleInstance(QObject):
         socket.write(_ACTIVATE)
         socket.flush()
         socket.waitForBytesWritten(_WAIT_MS)
+        # Hang up only once the first copy has read the request: on Windows a
+        # named pipe closed straight after writing can lose what it carried.
+        socket.waitForReadyRead(2 * _WAIT_MS)
         socket.disconnectFromServer()
         return True
 
@@ -90,6 +94,8 @@ class SingleInstance(QObject):
 
     def _read(self, socket: QLocalSocket) -> None:
         if bytes(socket.readAll().data()).startswith(_ACTIVATE.strip()):
+            socket.write(_ACK)
+            socket.flush()
             self.activated.emit()
 
 

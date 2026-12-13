@@ -8,13 +8,28 @@ def _key() -> str:
     return f"throughline-test-{uuid4().hex[:10]}"
 
 
+_SECOND_LAUNCH = """
+import sys
+from PySide6.QtCore import QCoreApplication
+from throughline.ui.single_instance import SingleInstance
+app = QCoreApplication([])
+sys.exit(0 if not SingleInstance(sys.argv[1]).claim() else 1)
+"""
+
+
 def test_second_launch_wakes_the_first_and_steps_aside(qtbot) -> None:
+    import subprocess
+    import sys
+
     key = _key()
     first = SingleInstance(key)
     try:
         assert first.claim()
-        with qtbot.waitSignal(first.activated, timeout=3000):
-            assert not SingleInstance(key).claim()
+        # A separate process, as in real use: the first copy must keep handling
+        # events while the second waits for its reply.
+        with qtbot.waitSignal(first.activated, timeout=15000):
+            second = subprocess.Popen([sys.executable, "-c", _SECOND_LAUNCH, key])
+        assert second.wait(timeout=15) == 0  # it found the first copy and stepped aside
     finally:
         first.release()
 
