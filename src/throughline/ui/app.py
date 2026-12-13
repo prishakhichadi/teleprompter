@@ -19,6 +19,7 @@ from throughline.settings.store import SettingsStore
 from throughline.ui.assets import load_fonts
 from throughline.ui.motion import set_reduced_motion
 from throughline.ui.platform import prefers_reduced_motion
+from throughline.ui.single_instance import SingleInstance, instance_key
 from throughline.ui.theme import manager
 from throughline.ui.tokens import ThemeMode
 
@@ -46,6 +47,10 @@ def run(paths: AppPaths, argv: list[str]) -> int:
     app.setOrganizationName(ORGANIZATION)
     app.setApplicationVersion(__version__)
     app.setDesktopFileName(APP_ID)
+    instance = SingleInstance(instance_key(paths.data), app)
+    if not instance.claim():
+        logger.info("%s is already running; brought it forward", APP_NAME)
+        return 0
     load_fonts()
     if not (sys.platform == "darwin" and getattr(sys, "frozen", False)):
         # The packaged Mac app's bundle icon (with its shadow) is already right,
@@ -72,6 +77,8 @@ def run(paths: AppPaths, argv: list[str]) -> int:
 
     from throughline.ui.main_window import MainWindow, sample_deck_path
 
+    instance.activated.connect(_bring_forward)
+
     open_sample = False
     if not settings.onboarding_complete:
         from throughline.ui.onboarding import Onboarding
@@ -95,6 +102,23 @@ def run(paths: AppPaths, argv: list[str]) -> int:
         notifier.found.connect(lambda release: _show_update(release, window))
         _check_updates_in_background(notifier)
     return app.exec()
+
+
+def _bring_forward() -> None:
+    """Show the window the user would expect after launching the app again."""
+    target = QApplication.activeModalWidget()
+    if target is None:
+        from throughline.ui.main_window import MainWindow
+
+        windows = [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow)]
+        target = windows[0] if windows else None
+    if target is None:
+        return
+    if target.isMinimized():
+        target.showNormal()
+    target.show()
+    target.raise_()
+    target.activateWindow()
 
 
 def _check_updates_in_background(notifier: _UpdateNotifier) -> None:
