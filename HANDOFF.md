@@ -268,6 +268,10 @@ Live page if they turned the permission down. It is tested against fakes and
 the scripts compile against PowerPoint's dictionary; a live slideshow test is
 still to do (Keynote isn't installed on the development Mac).
 
+`Throughline --download-models` fetches the models without the app; from the
+packaged app against an empty data folder it downloaded both (about 290 MB) in
+under 20 seconds. Use it to prepare a computer that will be offline.
+
 The Mac app has a native menu bar (About, Settings ⌘,, File, Session, Go,
 Window, Help) driven by the palette's commands, and the logo is exported as SVG
 for the README and the site.
