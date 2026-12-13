@@ -19,7 +19,7 @@ jobs:
           - os: macos-14
             artifact: Throughline-macOS-arm64.dmg
           - os: windows-latest
-            artifact: Throughline-Windows-x64.zip
+            artifact: Throughline-Windows-Setup.exe
           - os: ubuntu-22.04
             artifact: Throughline-Linux-x86_64.tar.gz
     runs-on: ${{ matrix.os }}
@@ -43,17 +43,19 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             macOS) bash scripts/smoke_app.sh dist/Throughline.app/Contents/MacOS/Throughline ;;
-            Windows) dist/Throughline/Throughline.exe --self-test ;;
+            Windows) bash scripts/smoke_app.sh dist/Throughline/Throughline.exe ;;
             Linux) dist/Throughline/Throughline --self-test ;;
           esac
-      - name: Archive
+      - name: Package
         shell: bash
         run: |
-          cd dist
           case "$RUNNER_OS" in
-            macOS) bash ../scripts/build_dmg.sh "../${{ matrix.artifact }}" ;;
-            Windows) 7z a "../${{ matrix.artifact }}" Throughline ;;
-            Linux) tar czf "../${{ matrix.artifact }}" Throughline ;;
+            macOS) bash scripts/build_dmg.sh "${{ matrix.artifact }}" ;;
+            Windows)
+              bash scripts/build_windows_installer.sh
+              bash scripts/smoke_windows_installer.sh
+              cp dist/Throughline-Windows-Setup.exe "${{ matrix.artifact }}" ;;
+            Linux) tar czf "${{ matrix.artifact }}" -C dist Throughline ;;
           esac
       - uses: actions/upload-artifact@v7
         with:
