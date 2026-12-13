@@ -24,7 +24,7 @@ core-logic coverage is 91 %.
 | 1 Foundation | Done | src layout, uv, ruff, mypy `--strict`, pytest, pre-commit, CI on 3 OSes; domain / services / adapters / UI layering; typed events; engine on worker threads; eval harness with a regression gate |
 | 2 Core features | Done | Import .pptx (with notes), .pdf, .docx, .md, .txt; must-say marking; PowerPoint/Keynote sync, key following, hotkeys; ghost presenter (local + Ollama/OpenAI/Anthropic, keys in keychain); reports (coverage, must-say, WPM, fillers, pauses, timeline), Markdown/PDF export, history; rehearsal vs live |
 | 3 UI | Done, then redesigned | Design tokens with contrast tests; calm overlay (drag, resize, snap, opacity, click-through, compact, persisted, reduced motion); home, review, preparing, live and report screens; settings with privacy indicator; onboarding (mic meter, model download, calibration, sample deck) |
-| 4 Ship | Prepared, not published | macOS app: icon, DMG, built and smoke-tested in CI on every push (Windows next); draft-release workflow, update check, crash and usage consent; README, ARCHITECTURE, CONTRIBUTING, CHANGELOG, PRIVACY, MIT LICENSE, landing page, launch drafts |
+| 4 Ship | Prepared, not published | macOS DMG and Windows installer, built and smoke-tested in CI on every push; draft-release workflow, update check, crash and usage consent; README, ARCHITECTURE, CONTRIBUTING, CHANGELOG, PRIVACY, MIT LICENSE, landing page, launch drafts |
 
 ## Screenshots
 
@@ -188,8 +188,8 @@ Still open (plausible, not confirmed):
   reasoned defaults, not fitted to recordings.
 - **On-screen behaviour**: dragging, snapping and click-through on multiple
   monitors; transparency under Wayland; screen readers (VoiceOver, Narrator, NVDA).
-- **Frozen builds** on Windows and Linux (macOS arm64 is built and
-  smoke-tested in CI). The release workflow has never run. Intel Macs aren't
+- **Frozen builds** on Linux (the macOS DMG and the Windows installer are
+  built and smoke-tested in CI). The release workflow has never run. Intel Macs aren't
   built, by choice (decision 44).
 - **Cloud summary providers** against live APIs (no keys used). Request
   formats follow the public docs; the Anthropic default model id is
@@ -244,6 +244,35 @@ beside their buttons.
 
 The session controller and onboarding now have flow tests with fakes for
 models, audio, slides and keys (coverage 81 % and 90 %, from 23 % and 66 %).
+
+## Windows app
+
+`bash scripts/build_windows_installer.sh` (Git Bash, after the PyInstaller
+build) makes `dist/Throughline-Windows-Setup.exe` with Inno Setup, and
+`bash scripts/smoke_windows_installer.sh` installs it silently, runs the
+installed copy, uninstalls it and checks nothing is left. CI's "Windows
+installer" job does all of it on every push and keeps the installer on the run
+for 14 days (Actions → the run → Artifacts), so you can try a build on a
+Windows PC before any release. It installs per user with no admin prompt
+(decision 46). The release workflow ships it under a fixed name, which the
+site's Windows button links to.
+
+Going through Windows found and fixed:
+
+- PowerPoint slide sync almost certainly never worked: the polling thread
+  never initialised COM, the slideshow lookup only worked with wrapper modules a
+  frozen app can't generate, and a PowerPoint that quit mid-talk raised an
+  error that escaped the probe. Now tested against a stand-in for comtypes.
+- Any error from a slide probe ended slide sync for the rest of the talk; it
+  now logs and keeps polling.
+- A second launch started a second copy that also took the microphone; it now
+  brings the first forward (decision 47). Applies on every OS.
+- The window didn't carry the Start menu shortcut's taskbar identity, so it
+  wouldn't group under a pinned icon.
+
+Not yet tried on a real Windows PC: PowerPoint sync against a live slideshow,
+the microphone, the overlay over a full-screen slideshow, and hotkeys. CI
+installs and launches the app but has no PowerPoint, mic or display.
 
 ## Installable macOS app
 
@@ -301,8 +330,13 @@ Prepared but deliberately not done, per the brief:
 7. **Trademark check** on "Throughline" before launch.
 8. **Record a GIF** of a real rehearsal for the README (placeholder comment in README).
 9. **Launch posts**: drafts in [docs/launch](docs/launch/). Post when releases exist.
-10. **Test on Windows** with PowerPoint, and on macOS with Keynote: start a
-    slideshow, check the overlay follows slides, and grant permissions when asked.
+10. **Test on Windows** before the first release that includes it: download
+    the installer from the latest CI run (Actions → CI → Artifacts →
+    Throughline-Windows-Setup), install it, rehearse with the mic, and start a
+    PowerPoint slideshow to check the overlay follows it. If Windows isn't
+    ready by release day, delete its file from the draft release; the site's
+    Windows button then has nothing to download, so also hide it (the
+    `for-win` links in `site/index.html`). On macOS, test with Keynote.
 11. Review [PRIVACY.md](PRIVACY.md); it's a draft written for this app, not legal advice.
 
 The two older copies of the repo (`~/Desktop/teleprompter`,
@@ -322,7 +356,7 @@ uncommitted work. Delete them yourself once you've checked them.
 
 1. **Collect 10–20 real rehearsal recordings** (with consent), label them,
    and add them to the eval. Refit calibration and thresholds on real data.
-2. **Run on Windows** with PowerPoint; fix whatever COM sync and key following turn up.
+2. **Run on a real Windows PC** with PowerPoint; fix whatever slide sync, the overlay and hotkeys turn up.
 3. **Ship v0.2.0** through the release workflow; sign the macOS build if possible.
 4. **Main window flow tests**: with the controller and onboarding covered,
    `ui/main_window.py` is the largest module tested mostly through screenshots.
