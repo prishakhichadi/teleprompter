@@ -31,4 +31,4 @@ Throughline is a general-purpose tool and does not knowingly collect data from a
 
 ## Contact
 
-Questions: open an issue at https://github.com/prishakhichadi/teleprompter/issues.
+Questions: open an issue at https://github.com/prishakhichadi/throughline/issues.

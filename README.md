@@ -24,7 +24,7 @@ turn on a cloud summary provider yourself.
 ## Quick start
 
 1. **Download** the installer for your OS from
-   [Releases](https://github.com/prishakhichadi/teleprompter/releases), or run
+   [Releases](https://github.com/prishakhichadi/throughline/releases), or run
    from source (below).
 2. **Set up** in about two minutes: allow the microphone, download the speech
    models (~275 MB, once), and read four lines so Throughline tunes to your voice.
@@ -33,8 +33,8 @@ turn on a cloud summary provider yourself.
 
 ```bash
 # From source (Python 3.10+ and uv)
-git clone https://github.com/prishakhichadi/teleprompter
-cd teleprompter
+git clone https://github.com/prishakhichadi/throughline
+cd throughline
 uv sync
 uv run throughline
 ```
@@ -110,7 +110,7 @@ Releases are not code-signed yet. See [docs/install-unsigned.md](docs/install-un
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
-Bug reports and ideas: [open an issue](https://github.com/prishakhichadi/teleprompter/issues/new/choose).
+Bug reports and ideas: [open an issue](https://github.com/prishakhichadi/throughline/issues/new/choose).
 
 ## Licence
 

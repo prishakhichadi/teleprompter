@@ -40,8 +40,8 @@ dependencies = [
 throughline = "throughline.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/prishakhichadi/teleprompter"
-Issues = "https://github.com/prishakhichadi/teleprompter/issues"
+Homepage = "https://github.com/prishakhichadi/throughline"
+Issues = "https://github.com/prishakhichadi/throughline/issues"
 
 [dependency-groups]
 dev = [
