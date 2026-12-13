@@ -124,7 +124,7 @@ class PowerPointComProbe:
         if not self._com_ready:
             self._com_ready = True
             try:
-                comtypes.CoInitialize()
+                comtypes.CoInitialize()  # type: ignore[no-untyped-call,unused-ignore]
             except OSError:  # already set up differently on this thread: usable as is
                 logger.debug("COM was already initialised on this thread", exc_info=True)
         try:
@@ -134,7 +134,8 @@ class PowerPointComProbe:
             if windows.Count == 0:
                 return None
             return int(windows.Item(1).View.CurrentShowPosition) - 1
-        except (OSError, AttributeError, comtypes.COMError):
+        # COMError lives in _ctypes on Windows; comtypes re-exports it without declaring it.
+        except (OSError, AttributeError, comtypes.COMError):  # type: ignore[attr-defined,unused-ignore]
             self._app = None
             return None
 
