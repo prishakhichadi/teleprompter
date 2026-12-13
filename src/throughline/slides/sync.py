@@ -249,6 +249,7 @@ class SlideSync:
         self._modifiers: set[str] = set()
         self._thread: threading.Thread | None = None
         self._listener: Any = None
+        self._poll_failed = False
 
     @property
     def probe_active(self) -> bool:
@@ -286,9 +287,20 @@ class SlideSync:
             self._on_slide(index, SlideChangeSource.PRESENTATION_APP)
 
     def _poll(self) -> None:
-        self.poll_once()
+        self._poll_safely()
         while not self._stop.wait(POLL_INTERVAL_S):
+            self._poll_safely()
+
+    def _poll_safely(self) -> None:
+        # One bad answer from an app must not end slide sync for the whole talk.
+        try:
             self.poll_once()
+        except Exception:
+            if self._poll_failed:  # every 0.4 s: log the first in full, not all of them
+                logger.debug("Slide sync poll failed again", exc_info=True)
+            else:
+                logger.exception("Slide sync poll failed; trying again")
+            self._poll_failed = True
 
     def handle_key(self, key_name: str) -> None:
         """React to a navigation key pressed in the presentation app."""

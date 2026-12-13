@@ -241,6 +241,29 @@ def test_com_probe_reconnects_after_powerpoint_closes(monkeypatch) -> None:
     assert probe.current_slide() == 4
 
 
+def test_polling_survives_an_unexpected_probe_error() -> None:
+    import threading
+
+    seen = threading.Event()
+
+    class Flaky:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def current_slide(self):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("probe broke")
+            return 3
+
+    sync = SlideSync(lambda i, s: seen.set(), lambda step: None, probe=Flaky(), follow_keys=False)
+    sync.start()
+    try:
+        assert seen.wait(3)  # the thread kept polling after the first error
+    finally:
+        sync.stop()
+
+
 def test_osascript_failures_return_none(monkeypatch) -> None:
     import subprocess
 
