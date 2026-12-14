@@ -1,0 +1,10 @@
+{
+  "title": "Photosynthesis in 5 minutes",
+  "slides": [
+    {"title": "Photosynthesis", "bullets": ["How plants turn light into food"], "notes": ""},
+    {"title": "Inputs", "bullets": ["Carbon dioxide enters through the stomata", "Water is absorbed by the roots", "Sunlight is captured by chlorophyll"], "notes": ""},
+    {"title": "Light reactions", "bullets": ["Happen in the thylakoid membranes", "Split water and release oxygen", "Produce ATP and NADPH"], "notes": ""},
+    {"title": "Calvin cycle", "bullets": ["Takes place in the stroma", "Fixes carbon dioxide into sugar", "Uses the ATP and NADPH from the light reactions"], "notes": ""},
+    {"title": "Why it matters", "bullets": ["Source of almost all the oxygen we breathe", "Base of nearly every food chain", "Removes carbon dioxide from the atmosphere"], "notes": ""}
+  ]
+}

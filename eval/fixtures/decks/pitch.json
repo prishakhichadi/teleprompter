@@ -1,0 +1,17 @@
+{
+  "title": "Lumen: homework help that explains, not answers",
+  "slides": [
+    {"title": "Lumen", "bullets": ["Homework help that explains, not answers"],
+     "notes": "Hi, I'm the founder of Lumen. We help high-school students understand their homework instead of copying answers."},
+    {"title": "The problem", "bullets": ["68% of students use answer apps weekly", "Grades go up, test scores go down", "Teachers can't tell who understood"],
+     "notes": "Two thirds of students use answer apps every week. Their homework grades go up, but their test scores go down, because they never learned the method. Teachers have no way to tell who actually understood the material."},
+    {"title": "Our solution", "bullets": ["Socratic hints, never the final answer", "Adapts to the student's mistakes", "Teacher dashboard shows real understanding"],
+     "notes": "Lumen gives step-by-step Socratic hints but never the final answer. It adapts the next hint to the specific mistake the student made. Teachers get a dashboard that shows who really understands each topic."},
+    {"title": "Traction", "bullets": ["12 schools, 4,000 weekly students", "Test scores up 11% in pilot classes", "Retention: 74% after three months"],
+     "notes": "We are live in twelve schools with four thousand students every week. In our pilot classes, test scores went up eleven percent. Seventy-four percent of students are still active after three months."},
+    {"title": "Business model", "bullets": ["Schools pay $6 per student per year", "Free tier for individual students", "District deals in the pipeline"],
+     "notes": "Schools pay six dollars per student per year. Individual students can use a free tier, which feeds our school sales. We have three district-wide deals in the pipeline."},
+    {"title": "The ask", "bullets": ["Raising $1.5M seed", "Hire two engineers and a sales lead", "Reach 100 schools in 18 months"],
+     "notes": "We are raising a one and a half million dollar seed round. It lets us hire two engineers and our first sales lead. Our goal is one hundred schools within eighteen months. Thank you, happy to take questions."}
+  ]
+}

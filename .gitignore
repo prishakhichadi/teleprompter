@@ -10,3 +10,17 @@ __pycache__/
 
 # OS files
 .DS_Store
+
+# Agent notes and scratch files (never committed)
+CLAUDE.md
+.claude/
+NOTES.local.md
+scratch/
+eval/audio/
+
+# Build output
+build/
+dist/
+.coverage
+.coverage.*
+htmlcov/

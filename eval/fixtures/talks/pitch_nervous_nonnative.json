@@ -1,0 +1,24 @@
+{
+  "description": "Non-native speaker pitching from memory: simpler wording, STT-style errors, skips the retention metric and the free tier, adds an ad-lib.",
+  "deck": "pitch",
+  "voice": "Rishi",
+  "rate_wpm": 160,
+  "utterances": [
+    {"slide": 0, "text": "Hello, I am founder of Lumen, we help high school students to understand homework, not just copy the answers.", "covers": ["s0.n0", "s0.n1"]},
+    {"slide": 1, "text": "Every week, like two third of the students are using the answer apps.", "covers": ["s1.n0"]},
+    {"slide": 1, "text": "So the homework grade is going up but in the test the scores are going down because they did not learn the method.", "covers": ["s1.n1"]},
+    {"slide": 1, "text": "And teachers, they cannot know who really understood.", "covers": ["s1.n2"]},
+    {"slide": 2, "text": "Lumen gives hints step by step, Socratic style, but it never gives the final answer.", "covers": ["s2.n0"]},
+    {"slide": 2, "text": "Actually my co-founder is a teacher, she had this idea in her classroom.", "covers": []},
+    {"slide": 2, "text": "The next hint is adapting to what mistake the student did.", "covers": ["s2.n1"]},
+    {"slide": 2, "text": "For teachers there is dashboard which shows who understands each topic.", "covers": ["s2.n2"]},
+    {"slide": 3, "text": "Right now we are in twelve schools, four thousand students using it every week.", "covers": ["s3.n0"]},
+    {"slide": 3, "text": "In the pilot classes test score went up by eleven percent.", "covers": ["s3.n1"]},
+    {"slide": 4, "text": "Schools are paying six dollar per student every year.", "covers": ["s4.n0"]},
+    {"slide": 4, "text": "And we have three deals with whole districts in the pipeline.", "covers": ["s4.n2"]},
+    {"slide": 5, "text": "We are raising one point five million for seed.", "covers": ["s5.n0"]},
+    {"slide": 5, "text": "With this we hire two engineers and first sales person.", "covers": ["s5.n1"]},
+    {"slide": 5, "text": "Our goal is hundred schools in eighteen months. Thank you.", "covers": ["s5.n2", "s5.n3"]}
+  ],
+  "expected_missed": ["s3.n2", "s4.n1"]
+}

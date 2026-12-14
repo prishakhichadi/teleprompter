@@ -1,0 +1,24 @@
+{
+  "description": "Heavy paraphrase of the sample deck. Skips three important points and returns to one point out of order.",
+  "deck": "sample",
+  "voice": "Daniel",
+  "rate_wpm": 170,
+  "utterances": [
+    {"slide": 0, "text": "Hi everyone, thanks for having me.", "covers": ["s0.n0"]},
+    {"slide": 0, "text": "I'm here to argue that street trees are the cheapest way to cool down a city.", "covers": ["s0.n1"]},
+    {"slide": 0, "text": "We'll look at the problem, the evidence, what it costs, and what we can actually do.", "covers": ["s0.n2"]},
+    {"slide": 1, "text": "So cities are hotter than the countryside, sometimes by as much as seven degrees.", "covers": ["s1.n0"]},
+    {"slide": 1, "text": "That's because asphalt and dark surfaces absorb sunlight during the day and give it back at night.", "covers": ["s1.n1"]},
+    {"slide": 2, "text": "The first thing trees give us is shade.", "covers": ["s2.n0"]},
+    {"slide": 2, "text": "A pavement in the shade can be twenty degrees cooler than one in the sun.", "covers": ["s2.n1"]},
+    {"slide": 2, "text": "Research shows that ten percent more tree cover brings down the peak temperatures of the day.", "covers": ["s2.n3"]},
+    {"slide": 2, "text": "Oh, and I should mention, leaves give off water vapour, which cools the air, kind of like an air conditioner.", "covers": ["s2.n2"]},
+    {"slide": 3, "text": "One tree costs about three hundred dollars to plant.", "covers": ["s3.n0"]},
+    {"slide": 3, "text": "Which, honestly, is less than most people pay for a new phone.", "covers": []},
+    {"slide": 3, "text": "Over its lifetime you get roughly two dollars back for every dollar, through energy bills and health.", "covers": ["s3.n1"]},
+    {"slide": 4, "text": "So first, let's find the hottest blocks and start planting there.", "covers": ["s4.n0"]},
+    {"slide": 4, "text": "And I'm asking the council to pay for five hundred trees out of the parks budget this year.", "covers": ["s4.n2"]},
+    {"slide": 4, "text": "Thank you.", "covers": ["s4.n3"]}
+  ],
+  "expected_missed": ["s1.n2", "s3.n2", "s4.n1"]
+}

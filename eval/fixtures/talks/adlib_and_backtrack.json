@@ -1,0 +1,97 @@
+{
+  "description": "Nervous speaker: long ad-libs, a whole skipped section (slide 3 rushed), and a return to an earlier slide.",
+  "deck": "sample",
+  "voice": "Rishi",
+  "rate_wpm": 165,
+  "utterances": [
+    {
+      "slide": 0,
+      "text": "Okay, so, hello. Can everyone hear me at the back?",
+      "covers": [
+        "s0.n0"
+      ]
+    },
+    {
+      "slide": 0,
+      "text": "Today I'm going to show you why street trees are the cheapest way to make a city cooler.",
+      "covers": [
+        "s0.n1"
+      ]
+    },
+    {
+      "slide": 1,
+      "text": "Cities can be up to seven degrees warmer than the surrounding countryside.",
+      "covers": [
+        "s1.n0"
+      ]
+    },
+    {
+      "slide": 1,
+      "text": "My grandmother lived in a flat right next to a car park and in summer it was just unbearable.",
+      "covers": []
+    },
+    {
+      "slide": 1,
+      "text": "Heat waves actually kill more people than any other type of extreme weather.",
+      "covers": [
+        "s1.n2"
+      ]
+    },
+    {
+      "slide": 2,
+      "text": "Trees cool streets mainly through shade.",
+      "covers": [
+        "s2.n0"
+      ]
+    },
+    {
+      "slide": 2,
+      "text": "If you increase the canopy by ten percent, the hottest part of the day gets noticeably cooler.",
+      "covers": [
+        "s2.n3"
+      ]
+    },
+    {
+      "slide": 3,
+      "text": "I'll skip the numbers here because we're short on time.",
+      "covers": []
+    },
+    {
+      "slide": 4,
+      "text": "What I want is for the council to fund five hundred trees from the parks budget.",
+      "covers": [
+        "s4.n2"
+      ]
+    },
+    {
+      "slide": 1,
+      "text": "Sorry, going back for a second, the reason is that asphalt stores heat and releases it at night.",
+      "covers": [
+        "s1.n1"
+      ]
+    },
+    {
+      "slide": 4,
+      "text": "And we should get residents to adopt young trees and water them.",
+      "covers": [
+        "s4.n1"
+      ]
+    },
+    {
+      "slide": 4,
+      "text": "Thanks very much.",
+      "covers": [
+        "s4.n3"
+      ]
+    }
+  ],
+  "expected_missed": [
+    "s0.n2",
+    "s2.n1",
+    "s2.n2",
+    "s3.n0",
+    "s3.n1",
+    "s3.n2",
+    "s4.n0"
+  ]
+}

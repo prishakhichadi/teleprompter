@@ -1,0 +1,24 @@
+{
+  "description": "Confident founder who leads with traction, reorders points within slides and skips the teacher dashboard and the hiring plan.",
+  "deck": "pitch",
+  "voice": "Samantha",
+  "rate_wpm": 190,
+  "utterances": [
+    {"slide": 0, "text": "I'm the founder of Lumen, and we help teenagers actually understand their homework rather than copy answers.", "covers": ["s0.n0", "s0.n1"]},
+    {"slide": 1, "text": "Here's the thing teachers tell us: they have no idea which kids really get it.", "covers": ["s1.n2"]},
+    {"slide": 1, "text": "Because about two thirds of students lean on answer apps each week.", "covers": ["s1.n0"]},
+    {"slide": 1, "text": "Homework grades rise, but exam results fall, since nobody learned how to solve the problem.", "covers": ["s1.n1"]},
+    {"slide": 2, "text": "We never hand over the answer. Instead, Lumen walks the student through it with Socratic hints.", "covers": ["s2.n0"]},
+    {"slide": 2, "text": "And each hint is tailored to the exact mistake they just made.", "covers": ["s2.n1"]},
+    {"slide": 3, "text": "Pilot classes improved their test scores by eleven percent.", "covers": ["s3.n1"]},
+    {"slide": 3, "text": "We're in twelve schools today with four thousand weekly users.", "covers": ["s3.n0"]},
+    {"slide": 3, "text": "And three quarters of students are still using it after three months.", "covers": ["s3.n2"]},
+    {"slide": 4, "text": "It's six dollars per student per year, paid by the school.", "covers": ["s4.n0"]},
+    {"slide": 4, "text": "There's a free version for individual students, which drives school sales.", "covers": ["s4.n1"]},
+    {"slide": 4, "text": "Three districts are in active conversations with us.", "covers": ["s4.n2"]},
+    {"slide": 5, "text": "So we're raising one and a half million dollars.", "covers": ["s5.n0"]},
+    {"slide": 5, "text": "The goal is a hundred schools in the next eighteen months.", "covers": ["s5.n2"]},
+    {"slide": 5, "text": "Thanks, I'd love to take your questions.", "covers": ["s5.n3"]}
+  ],
+  "expected_missed": ["s2.n2", "s5.n1"]
+}
