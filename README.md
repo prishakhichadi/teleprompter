@@ -4,6 +4,11 @@
 
 **You'll never lose your place or forget a key point again.**
 
+[Website](https://prishakhichadi.github.io/throughline/) ·
+[Download for Mac](https://github.com/prishakhichadi/throughline/releases/latest/download/Throughline-macOS-arm64.dmg) ·
+[Download for Windows](https://github.com/prishakhichadi/throughline/releases/latest/download/Throughline-Windows-Setup.exe) ·
+[All releases](https://github.com/prishakhichadi/throughline/releases)
+
 Throughline is a free desktop co-pilot for presenters. It listens while you
 talk, follows you through your speaker notes or script even when you
 paraphrase, and quietly shows what you're on, what's next, and anything you
@@ -23,9 +28,11 @@ turn on a cloud summary provider yourself.
 
 ## Quick start
 
-1. **Download** the installer for your OS from
-   [Releases](https://github.com/prishakhichadi/throughline/releases), or run
-   from source (below).
+1. **Download** Throughline for
+   [Mac](https://github.com/prishakhichadi/throughline/releases/latest/download/Throughline-macOS-arm64.dmg) (Apple silicon) or
+   [Windows](https://github.com/prishakhichadi/throughline/releases/latest/download/Throughline-Windows-Setup.exe) (10 and 11, 64-bit), or run
+   from source (below). Builds are not code-signed yet, so your computer will
+   warn you the first time; [here's how to open it](docs/install-unsigned.md).
 2. **Set up** in about two minutes: allow the microphone, download the speech
    models (~275 MB, once), and read four lines so Throughline tunes to your voice.
 3. **Open your deck** (PowerPoint, PDF, Word, Markdown or a text script), tick
